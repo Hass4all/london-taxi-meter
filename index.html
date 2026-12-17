@@ -1,0 +1,1677 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>London Taxi Meter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; }
+  :root{
+    --bg:#0a0c0f; --panel:#14181e; --panel2:#1a1f27; --line:#262d38;
+    --ink:#f4f6f8; --muted:#9aa7b5; --faint:#6b7889;
+    --amber:#ffc61a; --amber-ink:#1a1400; --green:#2fbf71; --red:#ff5a4e;
+    --lcd:#05070a; --radius:18px;
+  }
+  html{ -webkit-text-size-adjust:100%; }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Barlow",-apple-system,"Segoe UI",Roboto,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  .wrap{ max-width:640px; margin:0 auto; padding:14px 14px 28px; }
+  button{ font-family:inherit; cursor:pointer; }
+  button:focus-visible, input:focus-visible, summary:focus-visible{
+    outline:3px solid var(--amber); outline-offset:2px;
+  }
+
+  /* top strip */
+  .topbar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:2px 0 12px; }
+  .now-pill{
+    display:inline-flex; align-items:center; gap:8px; background:var(--panel);
+    border:1px solid var(--line); border-radius:999px; padding:8px 14px;
+    font-weight:600; font-size:15px; min-height:40px;
+  }
+  .now-pill .dot{ width:10px; height:10px; border-radius:50%; background:var(--green); flex:none; }
+  .now-pill .rate{ color:var(--muted); font-weight:500; }
+  .topbar .clock{ margin-left:auto; color:var(--muted); font-weight:600; font-size:15px; font-variant-numeric:tabular-nums; }
+
+  /* tabs */
+  .tabs{ display:grid; grid-template-columns:1fr 1fr; gap:6px; background:var(--panel);
+    border:1px solid var(--line); border-radius:16px; padding:6px; margin-bottom:14px; }
+  .tab{ border:0; border-radius:11px; background:transparent; color:var(--muted);
+    font-size:18px; font-weight:700; padding:13px 8px; min-height:52px; }
+  .tab[aria-selected="true"]{ background:var(--amber); color:var(--amber-ink); }
+
+  .card{ background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:16px; margin-bottom:14px; }
+  .card h2{ margin:0 0 12px; font-size:15px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+
+  /* address fields */
+  .field{ position:relative; margin-bottom:10px; }
+  .field label{ display:block; font-weight:700; font-size:15px; margin:0 0 6px 2px; }
+  .field label .tag{ color:var(--amber); }
+  .inputrow{ display:flex; gap:8px; }
+  .field input[type="text"]{
+    flex:1; min-width:0; background:var(--panel2); border:1.5px solid var(--line);
+    border-radius:13px; color:var(--ink); font-size:17px; font-weight:500;
+    padding:14px; min-height:54px; font-family:inherit;
+  }
+  .field input[type="text"]::placeholder{ color:var(--faint); }
+  .field input.picked{ border-color:#3d5a43; }
+  .iconbtn{
+    flex:none; width:54px; min-height:54px; border-radius:13px; border:1.5px solid var(--line);
+    background:var(--panel2); color:var(--amber); font-size:22px; display:grid; place-items:center;
+  }
+  .swaprow{ display:flex; align-items:center; gap:10px; margin:2px 0 10px; }
+  .swapbtn{
+    border:1.5px solid var(--line); background:var(--panel2); color:var(--ink);
+    border-radius:999px; font-weight:700; font-size:15px; padding:9px 16px; min-height:44px;
+    white-space:nowrap; flex:none;
+  }
+  .swaprow .hint{ color:var(--faint); font-size:14px; }
+  .suggest{
+    position:absolute; left:0; right:0; top:calc(100% + 6px); z-index:30;
+    background:#1e242e; border:1px solid var(--line); border-radius:14px;
+    overflow:hidden; box-shadow:0 18px 40px rgba(0,0,0,.55);
+  }
+  .suggest[hidden]{ display:none; }
+  .suggest button{
+    display:block; width:100%; text-align:left; background:transparent; border:0;
+    border-bottom:1px solid var(--line); color:var(--ink); padding:13px 14px;
+    font-size:16px; font-weight:500; min-height:52px; line-height:1.3;
+  }
+  .suggest button:last-child{ border-bottom:0; }
+  .suggest button.active, .suggest button:active{ background:#2a323f; }
+  .suggest .sub{ display:block; color:var(--muted); font-size:13.5px; font-weight:500; margin-top:2px; }
+  .suggest .recent-tag{ color:var(--amber); font-size:12px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; }
+
+  /* when */
+  .when-toggle{ display:grid; grid-template-columns:1fr 1fr; gap:6px; background:var(--panel2);
+    border:1px solid var(--line); border-radius:13px; padding:5px; margin-bottom:10px; }
+  .when-toggle button{ border:0; border-radius:9px; background:transparent; color:var(--muted);
+    font-weight:700; font-size:16px; padding:11px 6px; min-height:48px; }
+  .when-toggle button[aria-pressed="true"]{ background:#2c3542; color:var(--ink); }
+  input[type="datetime-local"]{
+    width:100%; background:var(--panel2); border:1.5px solid var(--line); border-radius:13px;
+    color:var(--ink); font-size:17px; font-weight:600; padding:13px 14px; min-height:54px;
+    font-family:inherit; color-scheme:dark;
+  }
+  .when-note{ color:var(--muted); font-size:14.5px; margin:9px 2px 0; line-height:1.45; }
+  .when-note strong{ color:var(--amber); }
+
+  /* extras */
+  .extra-row{
+    display:flex; align-items:center; gap:12px; width:100%; text-align:left;
+    background:var(--panel2); border:1.5px solid var(--line); border-radius:13px;
+    color:var(--ink); padding:12px 14px; margin-bottom:8px; min-height:58px;
+  }
+  .extra-row .grow{ flex:1; min-width:0; }
+  .extra-row .name{ font-weight:600; font-size:16.5px; line-height:1.25; }
+  .extra-row .sub{ color:var(--muted); font-size:13.5px; margin-top:1px; }
+  .extra-row .amt{ font-weight:700; font-size:16.5px; font-variant-numeric:tabular-nums; }
+  .switch{ flex:none; width:52px; height:32px; border-radius:999px; background:#333c49; position:relative; transition:background .15s; }
+  .switch::after{ content:""; position:absolute; top:4px; left:4px; width:24px; height:24px;
+    border-radius:50%; background:#c7d0db; transition:transform .15s, background .15s; }
+  .extra-row[aria-checked="true"]{ border-color:#6b5a14; }
+  .extra-row[aria-checked="true"] .switch{ background:var(--amber); }
+  .extra-row[aria-checked="true"] .switch::after{ transform:translateX(20px); background:#1a1400; }
+  .extra-auto{
+    display:flex; align-items:center; gap:12px; background:#2a2110; border:1.5px solid #6b5a14;
+    border-radius:13px; padding:12px 14px; margin-bottom:8px; min-height:58px;
+  }
+  .extra-auto[hidden]{ display:none; }
+  .extra-auto .grow{ flex:1; }
+  .extra-auto .name{ font-weight:700; font-size:16.5px; }
+  .extra-auto .sub{ color:#d8c690; font-size:13.5px; }
+  .extra-auto .amt{ font-weight:800; font-variant-numeric:tabular-nums; }
+
+  .bigbtn{
+    width:100%; border:0; border-radius:16px; background:var(--amber); color:var(--amber-ink);
+    font-size:21px; font-weight:800; padding:18px; min-height:64px; letter-spacing:.01em;
+  }
+  .bigbtn:disabled{ opacity:.55; }
+  .bigbtn:active:not(:disabled){ transform:translateY(1px); }
+
+  .errorbox{
+    background:#2c1512; border:1.5px solid #7a2d24; border-radius:14px;
+    padding:14px 16px; margin-bottom:14px; font-size:16px; line-height:1.45;
+  }
+  .errorbox[hidden]{ display:none; }
+  .errorbox strong{ color:#ffb3ab; }
+  .errorbox button{ margin-top:10px; border:1.5px solid #7a2d24; background:transparent;
+    color:#ffd9d4; border-radius:10px; font-weight:700; font-size:15px; padding:10px 18px; min-height:46px; }
+
+  /* result */
+  .result[hidden]{ display:none; }
+  .fare-lcd{
+    background:var(--lcd); border:1px solid #232a34; border-radius:16px;
+    padding:18px 16px 14px; text-align:center; margin-bottom:14px;
+    box-shadow:inset 0 0 0 1px #000, inset 0 2px 18px rgba(0,0,0,.8);
+  }
+  .fare-lcd .cap{ color:var(--faint); font-size:13px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; }
+  .fare-big{
+    font-family:"IBM Plex Mono",ui-monospace,monospace; font-weight:700;
+    font-size:clamp(56px,17vw,84px); line-height:1.05; color:var(--amber);
+    font-variant-numeric:tabular-nums; letter-spacing:-.01em;
+    text-shadow:0 0 22px rgba(255,198,26,.28);
+  }
+  .fare-range{ color:var(--muted); font-size:16.5px; font-weight:600; margin-top:2px; }
+  .fare-range strong{ color:var(--ink); }
+  .statgrid{ display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:12px; }
+  .stat{ background:var(--panel2); border:1px solid var(--line); border-radius:13px; padding:11px 13px; }
+  .stat .k{ color:var(--faint); font-size:12.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+  .stat .v{ font-size:20px; font-weight:700; margin-top:2px; font-variant-numeric:tabular-nums; line-height:1.25; }
+  .stat .v small{ font-size:14px; color:var(--muted); font-weight:600; }
+  .breakdown{ border-top:1px solid var(--line); padding-top:11px; }
+  .brow{ display:flex; justify-content:space-between; gap:14px; padding:5px 0; font-size:16px; }
+  .brow .l{ color:var(--muted); }
+  .brow .r{ font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .brow.total{ border-top:1px solid var(--line); margin-top:6px; padding-top:10px; font-size:17.5px; }
+  .brow.total .l{ color:var(--ink); font-weight:700; }
+  .via{ color:var(--muted); font-size:14.5px; line-height:1.5; margin:11px 0 0; }
+  .result-actions{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px; }
+  .ghostbtn{
+    border:1.5px solid var(--line); background:var(--panel2); color:var(--ink);
+    border-radius:13px; font-weight:700; font-size:16px; padding:14px 10px; min-height:56px;
+  }
+
+  /* live meter */
+  .meter-lcd{ padding:20px 16px 16px; }
+  .meter-status{ display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
+  .badge{
+    font-size:13px; font-weight:800; letter-spacing:.1em; text-transform:uppercase;
+    border-radius:999px; padding:6px 13px; border:1.5px solid var(--line); color:var(--muted);
+    background:var(--panel2); min-height:32px; display:inline-flex; align-items:center;
+  }
+  .badge.on{ color:var(--amber-ink); background:var(--amber); border-color:var(--amber); }
+  .badge.paused{ color:#ffd9d4; border-color:#7a2d24; background:#2c1512; }
+  .badge.tariff{ color:var(--ink); }
+  .meter-extras-line{ color:var(--muted); font-size:16px; font-weight:600; min-height:24px; }
+  .meter-extras-line strong{ color:var(--ink); }
+  .meter-stats{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:14px; }
+  .meter-stats .stat .v{ font-size:19px; }
+  @media (max-width:430px){
+    .meter-stats{ grid-template-columns:repeat(2,1fr); }
+  }
+  .controls{ display:grid; grid-template-columns:1.4fr 1fr; gap:8px; margin-bottom:8px; }
+  .controls .bigbtn{ font-size:22px; }
+  .finishbtn{
+    border:0; border-radius:16px; background:var(--red); color:#fff;
+    font-size:20px; font-weight:800; padding:18px 10px; min-height:64px;
+  }
+  .finishbtn:disabled{ opacity:.35; }
+  .resetbtn{
+    width:100%; border:1.5px solid var(--line); background:transparent; color:var(--muted);
+    border-radius:13px; font-weight:700; font-size:16px; padding:13px; min-height:52px; margin-bottom:14px;
+  }
+  .calibration-note{ color:var(--faint); font-size:13.5px; font-weight:600;
+    text-align:center; margin:-6px 0 12px; }
+  .gps-note{ color:var(--muted); font-size:14.5px; line-height:1.5; margin:0 2px; }
+  .gps-note strong{ color:var(--ink); }
+  .keep-front{
+    display:flex; align-items:center; gap:9px; background:#2a2110;
+    border:1.5px solid #6b5a14; border-radius:13px; padding:11px 14px;
+    margin-bottom:14px; font-weight:700; font-size:15.5px; line-height:1.35; color:#ffe9a8;
+  }
+  .keep-front .dot{ width:10px; height:10px; border-radius:50%; background:var(--amber); flex:none; }
+  .bg-banner{
+    display:flex; gap:10px; align-items:flex-start; background:#2a2110;
+    border:1.5px solid var(--amber); border-radius:14px; padding:13px 14px; margin-bottom:14px;
+  }
+  .bg-banner[hidden]{ display:none; }
+  .bg-banner .grow{ flex:1; min-width:0; }
+  .bg-banner .main{ font-weight:800; font-size:16.5px; line-height:1.35; color:#ffd94d; }
+  .bg-banner .detail{ color:#e8d9a8; font-size:14.5px; line-height:1.45; margin-top:3px; }
+  .bg-banner .detail:empty{ display:none; }
+  .bg-banner button{
+    flex:none; width:44px; height:44px; border-radius:10px; border:1.5px solid #6b5a14;
+    background:transparent; color:#ffe9a8; font-size:18px; font-weight:800; line-height:1;
+  }
+
+  details.card summary{ font-weight:700; font-size:17px; cursor:pointer; min-height:44px;
+    display:flex; align-items:center; }
+  details.card .body{ color:var(--muted); font-size:15.5px; line-height:1.55; }
+  details.card table{ width:100%; border-collapse:collapse; margin:10px 0; font-size:15px; }
+  details.card th, details.card td{ text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  details.card th{ color:var(--ink); }
+  details.card a{ color:var(--amber); }
+  .disclaimer{ color:var(--faint); font-size:14px; line-height:1.55; margin:4px 2px 0; }
+
+  @media (min-width:920px){
+    .wrap{ max-width:980px; }
+    #estimatePanel .cols{ display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start; }
+    #estimatePanel .cols .card{ margin-bottom:0; }
+    #estimatePanel .below{ margin-top:14px; }
+    .statgrid{ grid-template-columns:repeat(4,1fr); }
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{ transition:none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <span class="now-pill"><span class="dot" aria-hidden="true"></span><span id="nowTariff">Tariff —</span><span class="rate" id="nowRate"></span></span>
+    <span class="clock" id="clock">—</span>
+  </div>
+
+  <nav class="tabs" role="tablist" aria-label="Meter mode">
+    <button class="tab" id="tabEstimate" role="tab" aria-selected="true" aria-controls="estimatePanel">Estimate fare</button>
+    <button class="tab" id="tabMeter" role="tab" aria-selected="false" aria-controls="meterPanel">Live meter</button>
+  </nav>
+
+  <!-- ============ ESTIMATE ============ -->
+  <section id="estimatePanel" role="tabpanel" aria-labelledby="tabEstimate">
+    <div class="cols">
+      <div>
+        <div class="card">
+          <h2>Journey</h2>
+
+          <div class="field">
+            <label for="pickupInput"><span class="tag">●</span> Pickup</label>
+            <div class="inputrow">
+              <input type="text" id="pickupInput" placeholder="Pickup address or postcode" autocomplete="off" />
+              <button class="iconbtn" id="locateBtn" type="button" aria-label="Use my location as pickup" title="Use my location">◎</button>
+            </div>
+            <div class="suggest" id="pickupSuggest" role="listbox" hidden></div>
+          </div>
+
+          <div class="swaprow">
+            <button class="swapbtn" id="swapBtn" type="button">⇅ Swap</button>
+            <span class="hint">Forgot to start the meter? Set the pickup time below.</span>
+          </div>
+
+          <div class="field">
+            <label for="dropoffInput"><span class="tag">●</span> Drop-off</label>
+            <div class="inputrow">
+              <input type="text" id="dropoffInput" placeholder="Drop-off address or postcode" autocomplete="off" />
+            </div>
+            <div class="suggest" id="dropoffSuggest" role="listbox" hidden></div>
+          </div>
+
+          <label style="display:block;font-weight:700;font-size:15px;margin:14px 0 6px 2px;">When</label>
+          <div class="when-toggle">
+            <button type="button" id="whenNowBtn" aria-pressed="true">Leave now</button>
+            <button type="button" id="whenPickBtn" aria-pressed="false">Pick date &amp; time</button>
+          </div>
+          <div id="whenPickWrap" hidden>
+            <input type="datetime-local" id="whenInput" aria-label="Journey date and time" />
+          </div>
+          <p class="when-note" id="whenNote"></p>
+        </div>
+
+        <div class="card">
+          <h2>Extras</h2>
+          <div id="estimateExtras"></div>
+          <div class="extra-auto" id="estimateXmas" hidden>
+            <div class="grow">
+              <div class="name">Christmas / New Year</div>
+              <div class="sub">Added automatically for this date &amp; time</div>
+            </div>
+            <div class="amt">£4.00</div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <button class="bigbtn" id="estimateBtn" type="button">Get estimate</button>
+        <div style="height:14px"></div>
+
+        <div class="errorbox" id="estimateError" hidden>
+          <strong id="estimateErrorTitle">Something went wrong.</strong>
+          <div id="estimateErrorText"></div>
+          <button type="button" id="estimateRetry">Try again</button>
+        </div>
+
+        <div class="card result" id="estimateResult" hidden aria-live="polite">
+          <div class="fare-lcd">
+            <div class="cap" id="resultCap">Estimated fare</div>
+            <div class="fare-big" id="resultFare">£0.00</div>
+            <div class="fare-range" id="resultRange"></div>
+          </div>
+          <div class="statgrid">
+            <div class="stat"><div class="k">Distance</div><div class="v" id="statMiles">—</div></div>
+            <div class="stat"><div class="k">Journey time</div><div class="v" id="statMins">—</div></div>
+            <div class="stat"><div class="k">Tariff</div><div class="v" id="statTariff">—</div></div>
+            <div class="stat"><div class="k">Traffic</div><div class="v" id="statTraffic">—</div></div>
+          </div>
+          <div class="breakdown" id="resultBreakdown"></div>
+          <p class="via" id="resultVia"></p>
+          <div class="result-actions">
+            <button class="ghostbtn" id="copyEstimateBtn" type="button">Copy estimate</button>
+            <button class="ghostbtn" id="toMeterBtn" type="button">Start live meter →</button>
+          </div>
+        </div>
+
+        <p class="disclaimer">
+          Estimate only — traffic, closures and the exact route can move the real fare.
+          The official meter shows the maximum payable; agree any fixed fare before the journey starts.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ LIVE METER ============ -->
+  <section id="meterPanel" role="tabpanel" aria-labelledby="tabMeter" hidden>
+    <div class="card">
+      <div class="bg-banner" id="bgBanner" role="alert" hidden>
+        <div class="grow">
+          <div class="main" id="bgBannerText"></div>
+          <div class="detail" id="bgBannerDetail"></div>
+        </div>
+        <button type="button" id="bgBannerDismiss" aria-label="Dismiss background warning">✕</button>
+      </div>
+
+      <div class="fare-lcd meter-lcd">
+        <div class="meter-status">
+          <span class="badge" id="meterStatus">Ready</span>
+          <span class="badge tariff" id="meterTariff">Tariff —</span>
+        </div>
+        <div class="fare-big" id="meterFare">£4.40</div>
+        <div class="meter-extras-line" id="meterExtrasLine"></div>
+      </div>
+
+      <div class="meter-stats">
+        <div class="stat"><div class="k">Time</div><div class="v" id="mTime">0:00</div></div>
+        <div class="stat"><div class="k">Distance</div><div class="v" id="mDist">0.00 <small>mi</small></div></div>
+        <div class="stat"><div class="k">Speed</div><div class="v" id="mSpeed">0 <small>mph</small></div></div>
+        <div class="stat"><div class="k">GPS</div><div class="v" id="mGps" style="font-size:16px;padding-top:3px;">Off</div></div>
+      </div>
+
+      <p class="calibration-note">GPS calibration +3% · distance counted slightly higher to match the real meter</p>
+
+      <p class="keep-front"><span class="dot" aria-hidden="true"></span>Keep this screen in front — iPhone pauses background pages</p>
+
+      <div class="controls">
+        <button class="bigbtn" id="meterMainBtn" type="button">▶ Start meter</button>
+        <button class="finishbtn" id="meterFinishBtn" type="button" disabled>Finish</button>
+      </div>
+      <button class="resetbtn" id="meterResetBtn" type="button">Reset to £4.40</button>
+
+      <h2>Extras</h2>
+      <div id="meterExtras"></div>
+      <div class="extra-auto" id="meterXmas" hidden>
+        <div class="grow">
+          <div class="name">Christmas / New Year</div>
+          <div class="sub">Added automatically for this date &amp; time</div>
+        </div>
+        <div class="amt">£4.00</div>
+      </div>
+
+      <p class="gps-note">
+        <strong>How it charges:</strong> exactly like the real meter — 20p steps, by distance
+        above about 10.4&nbsp;mph and by time in slow traffic or waiting. Distance comes from GPS,
+        so a clear view of the sky gives the truest reading. If you switch away or close the page
+        mid-journey, the fare catches up when you come back — but the missed distance is a
+        straight line, so keeping the meter in front is exact.
+      </p>
+    </div>
+  </section>
+
+  <details class="card below">
+    <summary>TfL tariffs &amp; extras (from 25 April 2026)</summary>
+    <div class="body">
+      <table>
+        <tr><th>Tariff</th><th>When</th><th>Rate</th></tr>
+        <tr><td><strong>1</strong></td><td>Mon–Fri 05:00–20:00</td><td>£4.13 / mile</td></tr>
+        <tr><td><strong>2</strong></td><td>Mon–Fri 20:00–22:00 · Sat–Sun 05:00–22:00</td><td>£4.99 / mile</td></tr>
+        <tr><td><strong>3</strong></td><td>Every night 22:00–05:00 · public holidays</td><td>£5.29 / mile</td></tr>
+        <tr><td><strong>Over ~6 miles</strong></td><td>At all times, for the part beyond 6 miles</td><td>£4.99 / mile</td></tr>
+      </table>
+      <p>Minimum fare <strong style="color:var(--ink)">£4.40</strong> at all times. The meter adds 20p at a time —
+      by distance when moving, by time when speed drops below 10.4&nbsp;mph — and the tariff can change
+      mid-journey at 05:00, 20:00 and 22:00. This page simulates those exact 20p steps.</p>
+      <p>Extras: booked by phone/app/online up to £2 · Heathrow rank pickup £1.60 · Heathrow terminal
+      drop-off up to £6 · London City Airport terminal drop-off up to £6 · Christmas/New Year £4
+      (20:00 24 Dec–06:00 27 Dec and 20:00 31 Dec–06:00 2 Jan). No extra for luggage or extra passengers.</p>
+      <p>Source: <a href="https://tfl.gov.uk/how-to-pay/check-travel-costs/taxi-fares/tariffs" target="_blank" rel="noopener">TfL taxi tariffs</a>.
+      Estimates use OpenStreetMap routing with a London traffic allowance shown in the breakdown —
+      no estimate can be 100%, because traffic on the day decides the final fare.</p>
+    </div>
+  </details>
+
+</div>
+
+<script>
+"use strict";
+/* ================= TfL tariff engine (effective 25 April 2026) =================
+   Minimum fare £4.40. Fare rises in 20p steps: each step is charged when
+   either its distance or its time allowance is used up, whichever comes first.
+   T1 Mon-Fri 05:00-20:00 (not public holidays):
+     first 155.8m / 33.6s included, then 20p per 77.9m / 16.8s,
+     after 9,581.7m: 20p per 64.5m / 13.9s
+   T2 Mon-Fri 20:00-22:00, Sat-Sun 05:00-22:00 (not public holidays):
+     first 129.0m / 27.8s included, then 20p per 64.5m / 13.9s
+   T3 22:00-05:00 every night + public holidays all day:
+     first 121.8m / 26.2s included, then 20p per 60.9m / 13.1s,
+     after 9,622.2m: 20p per 64.5m / 13.9s                                  */
+
+var HOLIDAYS = {
+  // England public holidays
+  "2026-01-01":1,"2026-04-03":1,"2026-04-06":1,"2026-05-04":1,"2026-05-25":1,
+  "2026-08-31":1,"2026-12-25":1,"2026-12-28":1,
+  "2027-01-01":1,"2027-03-26":1,"2027-03-29":1,"2027-05-03":1,"2027-05-31":1,
+  "2027-08-30":1,"2027-12-27":1,"2027-12-28":1
+};
+var TARIFF_INFO = {
+  1:{ perMile:"£4.13/mile", initial:{d:155.8,t:33.6}, step:{d:77.9,t:16.8}, longAt:9581.7, longStep:{d:64.5,t:13.9} },
+  2:{ perMile:"£4.99/mile", initial:{d:129.0,t:27.8}, step:{d:64.5,t:13.9}, longAt:Infinity, longStep:{d:64.5,t:13.9} },
+  3:{ perMile:"£5.29/mile", initial:{d:121.8,t:26.2}, step:{d:60.9,t:13.1}, longAt:9622.2, longStep:{d:64.5,t:13.9} }
+};
+
+var londonFmt = null;
+try {
+  londonFmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone:"Europe/London", weekday:"short",
+    year:"numeric", month:"2-digit", day:"2-digit",
+    hour:"2-digit", minute:"2-digit", hourCycle:"h23"
+  });
+} catch(e) { londonFmt = null; }
+
+/* London wall-clock parts for an absolute Date. */
+function londonParts(date){
+  if (londonFmt) {
+    var parts = {}, list = londonFmt.formatToParts(date), i;
+    for (i=0;i<list.length;i++) parts[list[i].type] = list[i].value;
+    var wd = {Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6}[parts.weekday];
+    return {
+      year:+parts.year, month:+parts.month, day:+parts.day,
+      hour:+parts.hour % 24, minute:+parts.minute, weekday:wd,
+      dateKey: parts.year+"-"+parts.month+"-"+parts.day
+    };
+  }
+  var p = function(n){ return (n<10?"0":"")+n; };
+  return {
+    year:date.getFullYear(), month:date.getMonth()+1, day:date.getDate(),
+    hour:date.getHours(), minute:date.getMinutes(), weekday:date.getDay(),
+    dateKey: date.getFullYear()+"-"+p(date.getMonth()+1)+"-"+p(date.getDate())
+  };
+}
+
+var tariffCache = {};
+function tariffAt(date){
+  var key = Math.floor(date.getTime()/60000);
+  if (tariffCache[key]) return tariffCache[key];
+  var p = londonParts(date), t;
+  if (HOLIDAYS[p.dateKey]) t = 3;
+  else if (p.hour >= 22 || p.hour < 5) t = 3;
+  else if (p.weekday === 0 || p.weekday === 6) t = 2;
+  else if (p.hour < 20) t = 1;
+  else t = 2;
+  if (Object.keys(tariffCache).length > 5000) tariffCache = {};
+  tariffCache[key] = t;
+  return t;
+}
+
+function isHoliday(date){ return !!HOLIDAYS[londonParts(date).dateKey]; }
+
+/* Christmas / New Year £4: 20:00 24 Dec - 06:00 27 Dec,
+   and 20:00 31 Dec - 06:00 2 Jan (London time). */
+function christmasApplies(date){
+  var p = londonParts(date);
+  var mins = p.hour*60 + p.minute;
+  if (p.month === 12 && p.day === 24 && mins >= 20*60) return true;
+  if (p.month === 12 && (p.day === 25 || p.day === 26)) return true;
+  if (p.month === 12 && p.day === 27 && mins < 6*60) return true;
+  if (p.month === 12 && p.day === 31 && mins >= 20*60) return true;
+  if (p.month === 1 && p.day === 1) return true;
+  if (p.month === 1 && p.day === 2 && mins < 6*60) return true;
+  return false;
+}
+
+/* ---- Meter simulation: feed it distance (m) + time (s) in slices ---- */
+function MeterSim(startDate){
+  this.clockMs = startDate.getTime();
+  this.farePence = 440;
+  this.totalDist = 0;       // metres
+  this.totalTime = 0;       // seconds
+  this.distSince = 0;       // metres used in current 20p unit
+  this.timeSince = 0;       // seconds used in current 20p unit
+  this.inInitial = true;    // still inside the £4.40 included allowance
+  this.tariffsUsed = {};
+  this.distUnits = 0;       // 20p steps triggered by distance
+  this.timeUnits = 0;       // 20p steps triggered by time (slow / waiting)
+  var t = tariffAt(startDate);
+  this.tariffsUsed[t] = true;
+  this.stepD = TARIFF_INFO[t].initial.d;
+  this.stepT = TARIFF_INFO[t].initial.t;
+}
+MeterSim.prototype.currentTariff = function(){ return tariffAt(new Date(this.clockMs)); };
+MeterSim.prototype.refreshStep = function(){
+  if (this.inInitial) return;
+  var info = TARIFF_INFO[this.currentTariff()];
+  var s = (this.totalDist >= info.longAt) ? info.longStep : info.step;
+  this.stepD = s.d; this.stepT = s.t;
+};
+/* Advance by dd metres over dt seconds at constant speed.
+   Slices internally so tariff changes at 05:00/20:00/22:00 land correctly. */
+MeterSim.prototype.advance = function(dd, dt){
+  if (dt <= 0 && dd <= 0) return;
+  if (dt <= 0) dt = 0.001;
+  var speed = dd / dt;
+  var remaining = dt;
+  var guard = 0;
+  while (remaining > 0.000001 && guard++ < 200000) {
+    var slice = Math.min(remaining, 1); // 1-second slices
+    this.tariffsUsed[this.currentTariff()] = true;
+    this.refreshStep();
+    var sliceLeft = slice;
+    var innerGuard = 0;
+    while (sliceLeft > 0.000001 && innerGuard++ < 1000) {
+      var needD = this.stepD - this.distSince;
+      var needT = this.stepT - this.timeSince;
+      var tToDist = speed > 0 ? needD / speed : Infinity;
+      var tHit = Math.min(tToDist, needT, sliceLeft);
+      if (tHit < 0) tHit = 0;
+      this.distSince += speed * tHit;
+      this.timeSince += tHit;
+      this.totalDist += speed * tHit;
+      this.totalTime += tHit;
+      this.clockMs += tHit * 1000;
+      sliceLeft -= tHit;
+      var hitDist = this.distSince >= this.stepD - 1e-9;
+      var hitTime = this.timeSince >= this.stepT - 1e-9;
+      if (hitDist || hitTime) {
+        if (this.inInitial) {
+          this.inInitial = false;
+        } else {
+          this.farePence += 20;
+          if (hitDist) this.distUnits++; else this.timeUnits++;
+        }
+        this.distSince = 0;
+        this.timeSince = 0;
+        this.refreshStep();
+        if (tHit === 0 && sliceLeft > 0) {
+          // counters already past a shrunken step: consume a hair of time
+          var eps = Math.min(0.001, sliceLeft);
+          this.timeSince += eps; this.totalTime += eps;
+          this.clockMs += eps * 1000; sliceLeft -= eps;
+        }
+      }
+    }
+    remaining -= slice;
+  }
+};
+
+/* London traffic calibration: OSRM durations are free-flow. Scale them by
+   time of day / day type so the time-based charging matches real London. */
+function trafficFactor(date){
+  var p = londonParts(date), h = p.hour + p.minute/60;
+  var weekend = (p.weekday === 0 || p.weekday === 6 || HOLIDAYS[p.dateKey]);
+  if (h >= 22 || h < 5)  return { f:1.08, label:"Night — roads clear" };
+  if (weekend) {
+    if (h >= 10 && h < 18) return { f: p.weekday === 0 ? 1.40 : 1.50, label:"Weekend daytime traffic" };
+    return { f:1.18, label:"Weekend, lighter traffic" };
+  }
+  if (h >= 7 && h < 10)    return { f:1.75, label:"Weekday morning peak" };
+  if (h >= 16 && h < 19.5) return { f:1.85, label:"Weekday evening peak" };
+  if (h >= 10 && h < 16)   return { f:1.50, label:"Weekday daytime traffic" };
+  if (h >= 5 && h < 7)     return { f:1.25, label:"Early morning, building up" };
+  return { f:1.30, label:"Weekday evening traffic" };
+}
+
+/* ================= Extras ================= */
+var EXTRAS = [
+  { id:"booked",        name:"Booked by phone / app / online", sub:"Up to £2",            pence:200 },
+  { id:"heathrowRank",  name:"Heathrow rank pickup",           sub:"From a Heathrow taxi rank", pence:160 },
+  { id:"heathrowDrop",  name:"Heathrow terminal drop-off",     sub:"Up to £6",            pence:600 },
+  { id:"cityDrop",      name:"London City Airport drop-off",   sub:"Terminal forecourt, up to £6", pence:600 }
+];
+function extrasTotal(state, date){
+  var total = 0, lines = [];
+  EXTRAS.forEach(function(x){
+    if (state[x.id]) { total += x.pence; lines.push({ name:x.name, pence:x.pence }); }
+  });
+  if (date && christmasApplies(date)) {
+    total += 400; lines.push({ name:"Christmas / New Year", pence:400 });
+  }
+  return { total:total, lines:lines };
+}
+function buildExtras(container, state, onChange){
+  container.innerHTML = "";
+  EXTRAS.forEach(function(x){
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "extra-row";
+    btn.setAttribute("role", "switch");
+    btn.setAttribute("aria-checked", state[x.id] ? "true" : "false");
+    btn.dataset.extraId = x.id;
+    btn.innerHTML =
+      '<span class="grow"><span class="name">' + x.name + '</span>' +
+      '<span class="sub" style="display:block">' + x.sub + '</span></span>' +
+      '<span class="amt">' + fmt(x.pence) + '</span>' +
+      '<span class="switch" aria-hidden="true"></span>';
+    btn.addEventListener("click", function(){
+      state[x.id] = !state[x.id];
+      btn.setAttribute("aria-checked", state[x.id] ? "true" : "false");
+      if (onChange) onChange(x.id);
+    });
+    container.appendChild(btn);
+  });
+}
+function syncExtras(container, state){
+  var rows = container.querySelectorAll(".extra-row");
+  rows.forEach(function(row){
+    row.setAttribute("aria-checked", state[row.dataset.extraId] ? "true" : "false");
+  });
+}
+
+/* ================= Helpers ================= */
+function fmt(pence){ return "£" + (pence/100).toFixed(2); }
+function fmtShort(pence){
+  var v = pence/100;
+  return "£" + (v % 1 === 0 ? v.toFixed(0) : v.toFixed(2));
+}
+function $(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function haversineM(aLat, aLon, bLat, bLon){
+  var R = 6371000, rad = Math.PI/180;
+  var dLat = (bLat-aLat)*rad, dLon = (bLon-aLon)*rad;
+  var s = Math.sin(dLat/2)*Math.sin(dLat/2) +
+          Math.cos(aLat*rad)*Math.cos(bLat*rad)*Math.sin(dLon/2)*Math.sin(dLon/2);
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+function fetchJSON(url, timeoutMs){
+  var ctrl = ("AbortController" in window) ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, timeoutMs || 14000) : null;
+  return fetch(url, ctrl ? { signal: ctrl.signal } : {})
+    .then(function(r){
+      if (timer) clearTimeout(timer);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    })
+    .catch(function(e){ if (timer) clearTimeout(timer); throw e; });
+}
+</script>
+
+<script>
+"use strict";
+/* ================= Tabs + clock ================= */
+function showPanel(which){
+  var est = which === "estimate";
+  $("estimatePanel").hidden = !est;
+  $("meterPanel").hidden = est;
+  $("tabEstimate").setAttribute("aria-selected", est ? "true" : "false");
+  $("tabMeter").setAttribute("aria-selected", est ? "false" : "true");
+}
+$("tabEstimate").addEventListener("click", function(){ showPanel("estimate"); });
+$("tabMeter").addEventListener("click", function(){ showPanel("meter"); });
+
+function tickClock(){
+  var now = new Date();
+  var t = tariffAt(now);
+  $("nowTariff").textContent = "Tariff " + t + " now";
+  $("nowRate").textContent = "· " + TARIFF_INFO[t].perMile +
+    (isHoliday(now) ? " · public holiday" : "");
+  var p = londonParts(now);
+  var days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  var hh = (p.hour<10?"0":"")+p.hour, mm = (p.minute<10?"0":"")+p.minute;
+  $("clock").textContent = days[p.weekday] + " " + p.day + "/" + p.month + " · " + hh + ":" + mm;
+  if (typeof meterRefreshXmas === "function") meterRefreshXmas();
+}
+setInterval(tickClock, 1000);
+
+/* ================= Estimate: places =================
+   Recent places are kept for this session only (in memory). */
+var recentPlaces = [];
+function rememberPlace(place){
+  recentPlaces = recentPlaces.filter(function(r){ return r.label !== place.label; });
+  recentPlaces.unshift(place);
+  recentPlaces = recentPlaces.slice(0, 6);
+}
+
+var NOMINATIM = "https://nominatim.openstreetmap.org";
+var LONDON_VIEWBOX = "-0.51,51.69,0.33,51.28";
+
+function shortLabel(item){
+  var a = item.address || {};
+  var main = item.name ||
+    [a.house_number, a.road].filter(Boolean).join(" ") ||
+    a.neighbourhood || a.suburb || a.city_district || a.city || a.town || "";
+  var area = a.suburb || a.neighbourhood || a.city_district || a.borough || a.city || a.town || "";
+  var postcode = a.postcode || "";
+  var label = main;
+  if (area && label.indexOf(area) === -1) label += (label ? ", " : "") + area;
+  if (postcode && label.indexOf(postcode) === -1) label += (label ? " " : "") + postcode;
+  return label || item.display_name.split(",").slice(0,3).join(",");
+}
+function searchPlaces(query){
+  var url = NOMINATIM + "/search?format=jsonv2&limit=6&addressdetails=1" +
+    "&countrycodes=gb&viewbox=" + LONDON_VIEWBOX + "&bounded=0" +
+    "&accept-language=en&q=" + encodeURIComponent(query);
+  return fetchJSON(url, 12000).then(function(items){
+    return (items || []).map(function(it){
+      return {
+        label: shortLabel(it),
+        sub: it.display_name,
+        lat: parseFloat(it.lat), lon: parseFloat(it.lon)
+      };
+    }).filter(function(p){ return isFinite(p.lat) && isFinite(p.lon); });
+  });
+}
+
+function makeAddressField(inputId, suggestId, onPick){
+  var input = $(inputId), box = $(suggestId);
+  var field = { input: input, place: null, items: [], activeIdx: -1, timer: null, seq: 0 };
+
+  function close(){ box.hidden = true; field.activeIdx = -1; }
+  function render(items, isRecent){
+    field.items = items;
+    field.activeIdx = -1;
+    if (!items.length) { close(); return; }
+    box.innerHTML = "";
+    items.forEach(function(p, i){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "option");
+      b.innerHTML = (isRecent ? '<span class="recent-tag">Recent</span> ' : "") +
+        esc(p.label) +
+        (p.sub && p.sub !== p.label ? '<span class="sub">' + esc(p.sub) + "</span>" : "");
+      b.addEventListener("mousedown", function(e){ e.preventDefault(); pick(i); });
+      box.appendChild(b);
+    });
+    box.hidden = false;
+  }
+  function pick(i){
+    var p = field.items[i];
+    if (!p) return;
+    field.place = p;
+    input.value = p.label;
+    input.classList.add("picked");
+    close();
+    rememberPlace(p);
+    if (onPick) onPick(p);
+  }
+  field.setPlace = function(p){
+    field.place = p;
+    input.value = p ? p.label : "";
+    input.classList.toggle("picked", !!p);
+    close();
+  };
+  field.clearSelection = function(){
+    field.place = null;
+    input.classList.remove("picked");
+  };
+
+  input.addEventListener("input", function(){
+    field.clearSelection();
+    var q = input.value.trim();
+    clearTimeout(field.timer);
+    if (q.length < 3) { close(); return; }
+    var seq = ++field.seq;
+    field.timer = setTimeout(function(){
+      searchPlaces(q).then(function(items){
+        if (seq !== field.seq || document.activeElement !== input) return;
+        render(items, false);
+      }).catch(function(){ if (seq === field.seq) close(); });
+    }, 350);
+  });
+  input.addEventListener("focus", function(){
+    if (!input.value.trim() && recentPlaces.length) render(recentPlaces.slice(), true);
+  });
+  input.addEventListener("blur", function(){ setTimeout(close, 150); });
+  input.addEventListener("keydown", function(e){
+    if (box.hidden) return;
+    var btns = box.querySelectorAll("button");
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      field.activeIdx += (e.key === "ArrowDown" ? 1 : -1);
+      if (field.activeIdx < 0) field.activeIdx = btns.length - 1;
+      if (field.activeIdx >= btns.length) field.activeIdx = 0;
+      btns.forEach(function(b, i){ b.classList.toggle("active", i === field.activeIdx); });
+    } else if (e.key === "Enter") {
+      if (field.activeIdx >= 0) { e.preventDefault(); pick(field.activeIdx); }
+    } else if (e.key === "Escape") {
+      close();
+    }
+  });
+  return field;
+}
+
+var estimateExtrasState = { booked:false, heathrowRank:false, heathrowDrop:false, cityDrop:false };
+var estimateExtrasBox = $("estimateExtras");
+
+function autoSuggestExtras(){
+  var pu = pickupField.place ? pickupField.place.label : pickupField.input.value;
+  var dr = dropoffField.place ? dropoffField.place.label : dropoffField.input.value;
+  if (/heathrow/i.test(pu)) estimateExtrasState.heathrowRank = true;
+  if (/heathrow/i.test(dr)) estimateExtrasState.heathrowDrop = true;
+  if (/london city airport|city airport/i.test(dr)) estimateExtrasState.cityDrop = true;
+  syncExtras(estimateExtrasBox, estimateExtrasState);
+}
+
+var pickupField = makeAddressField("pickupInput", "pickupSuggest", autoSuggestExtras);
+var dropoffField = makeAddressField("dropoffInput", "dropoffSuggest", autoSuggestExtras);
+buildExtras(estimateExtrasBox, estimateExtrasState, null);
+
+$("swapBtn").addEventListener("click", function(){
+  var p = pickupField.place, d = dropoffField.place;
+  var pv = pickupField.input.value, dv = dropoffField.input.value;
+  pickupField.setPlace(d); dropoffField.setPlace(p);
+  if (!d) pickupField.input.value = dv;
+  if (!p) dropoffField.input.value = pv;
+  autoSuggestExtras();
+});
+
+$("locateBtn").addEventListener("click", function(){
+  var btn = $("locateBtn");
+  if (!navigator.geolocation) {
+    showEstimateError("No location on this device",
+      "Type the pickup address instead — a postcode works well.");
+    return;
+  }
+  btn.textContent = "…";
+  navigator.geolocation.getCurrentPosition(function(pos){
+    btn.textContent = "◎";
+    var lat = pos.coords.latitude, lon = pos.coords.longitude;
+    var fallback = { label:"My location", sub:"", lat:lat, lon:lon };
+    fetchJSON(NOMINATIM + "/reverse?format=jsonv2&addressdetails=1&accept-language=en&lat=" +
+      lat + "&lon=" + lon, 10000)
+      .then(function(it){
+        var place = { label: shortLabel(it), sub: it.display_name, lat:lat, lon:lon };
+        pickupField.setPlace(place);
+        rememberPlace(place);
+        autoSuggestExtras();
+      })
+      .catch(function(){ pickupField.setPlace(fallback); });
+  }, function(){
+    btn.textContent = "◎";
+    showEstimateError("Location not allowed",
+      "Allow location for this page, or just type the pickup address or postcode.");
+  }, { enableHighAccuracy:true, timeout:12000, maximumAge:60000 });
+});
+
+/* ================= Estimate: when ================= */
+var whenMode = "now"; // "now" | "pick"
+function localInputValue(date){
+  var p = function(n){ return (n<10?"0":"")+n; };
+  return date.getFullYear() + "-" + p(date.getMonth()+1) + "-" + p(date.getDate()) +
+    "T" + p(date.getHours()) + ":" + p(date.getMinutes());
+}
+function journeyDate(){
+  if (whenMode === "now") return new Date();
+  var v = $("whenInput").value;
+  var d = v ? new Date(v) : new Date();
+  return isNaN(d.getTime()) ? new Date() : d;
+}
+function refreshWhenNote(){
+  var d = journeyDate();
+  var t = tariffAt(d);
+  var p = londonParts(d);
+  var days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  var hh = (p.hour<10?"0":"")+p.hour, mm = (p.minute<10?"0":"")+p.minute;
+  var when = days[p.weekday] + " " + p.day + "/" + p.month + "/" + p.year + " at " + hh + ":" + mm;
+  var past = d.getTime() < Date.now() - 10*60000;
+  var note = (whenMode === "now" ? "Leaving now — " : "") +
+    "<strong>Tariff " + t + "</strong> (" + TARIFF_INFO[t].perMile + ") · " + when +
+    (isHoliday(d) ? " · public holiday" : "");
+  if (past) note += "<br><strong>Past journey:</strong> reconstructing the fare from the pickup time — " +
+    "the traffic allowance uses that time of day.";
+  $("whenNote").innerHTML = note;
+  $("estimateXmas").hidden = !christmasApplies(d);
+}
+function setWhenMode(mode){
+  whenMode = mode;
+  $("whenNowBtn").setAttribute("aria-pressed", mode === "now" ? "true" : "false");
+  $("whenPickBtn").setAttribute("aria-pressed", mode === "pick" ? "true" : "false");
+  $("whenPickWrap").hidden = mode !== "pick";
+  if (mode === "pick" && !$("whenInput").value) {
+    $("whenInput").value = localInputValue(new Date());
+  }
+  refreshWhenNote();
+}
+$("whenNowBtn").addEventListener("click", function(){ setWhenMode("now"); });
+$("whenPickBtn").addEventListener("click", function(){ setWhenMode("pick"); });
+$("whenInput").addEventListener("change", refreshWhenNote);
+$("whenInput").addEventListener("input", refreshWhenNote);
+setInterval(function(){ if (whenMode === "now") refreshWhenNote(); }, 30000);
+
+/* ================= Estimate: route + simulate ================= */
+function showEstimateError(title, text){
+  $("estimateErrorTitle").textContent = title;
+  $("estimateErrorText").textContent = text;
+  $("estimateError").hidden = false;
+}
+function hideEstimateError(){ $("estimateError").hidden = true; }
+$("estimateRetry").addEventListener("click", function(){ runEstimate(); });
+
+function resolveField(field, what){
+  if (field.place) return Promise.resolve(field.place);
+  var q = field.input.value.trim();
+  if (!q) return Promise.reject({ title:"Missing " + what,
+    text:"Enter the " + what + " address or postcode, then tap Get estimate." });
+  return searchPlaces(q).then(function(items){
+    if (!items.length) throw { title:"Couldn't find the " + what,
+      text:"No match for “" + q + "”. Try a postcode, or add the area — e.g. “Heathrow Terminal 5”." };
+    field.setPlace(items[0]);
+    rememberPlace(items[0]);
+    return items[0];
+  });
+}
+
+function fetchRoute(from, to){
+  var url = "https://router.project-osrm.org/route/v1/driving/" +
+    from.lon + "," + from.lat + ";" + to.lon + "," + to.lat +
+    "?overview=false&steps=true";
+  return fetchJSON(url, 16000).then(function(data){
+    if (!data.routes || !data.routes.length) {
+      throw { title:"No driving route found",
+        text:"Check both addresses are places a taxi can drive to, then try again." };
+    }
+    var route = data.routes[0];
+    var steps = [];
+    (route.legs || []).forEach(function(leg){
+      (leg.steps || []).forEach(function(s){
+        steps.push({ distance:s.distance || 0, duration:s.duration || 0, name:s.name || "" });
+      });
+    });
+    if (!steps.length) steps = [{ distance:route.distance || 0, duration:route.duration || 0, name:"" }];
+    return { steps:steps, distance:route.distance || 0, duration:route.duration || 0 };
+  });
+}
+
+/* Stop-start model: OSRM gives free-flow time per road. Real London driving
+   is move-then-wait, and the meter charges by time whenever speed drops
+   below 10.4 mph — so the traffic allowance is added as waiting/slow time
+   interleaved with moving at the road's free-flow speed, not as a uniform
+   slow-down (which would understate the fare badly). Fast roads (motorway,
+   dual carriageway) get only a fraction of the allowance. */
+function delayWeight(step){
+  if (!step.duration || step.duration <= 0) return 1;
+  var mph = (step.distance / step.duration) * 2.23694;
+  if (mph <= 20) return 1;
+  if (mph >= 50) return 0.25;
+  return 1 - (mph - 20) / 30 * 0.75;
+}
+var CRAWL_MS = 1.5; // ~3.4 mph: queuing / crawling speed in traffic
+function simulateRoute(steps, startDate, factor){
+  var sim = new MeterSim(startDate);
+  steps.forEach(function(s){
+    var baseDur = s.duration > 0 ? s.duration : (s.distance > 0 ? s.distance / 8 : 0);
+    var effFactor = 1 + (factor - 1) * delayWeight(s);
+    var totalTime = baseDur * effFactor;
+    var vCruise = baseDur > 0 ? s.distance / baseDur : 0;
+    if (s.distance <= 0 || totalTime <= baseDur || vCruise <= CRAWL_MS) {
+      sim.advance(s.distance, Math.max(totalTime, 0.01));
+      return;
+    }
+    // Split the step into cruising at free-flow speed and crawling in
+    // traffic, covering the same distance in the traffic-adjusted time.
+    var cruiseTime = (s.distance - CRAWL_MS * totalTime) / (vCruise - CRAWL_MS);
+    cruiseTime = Math.max(0, Math.min(totalTime, cruiseTime));
+    var crawlTime = totalTime - cruiseTime;
+    var cruiseDist = vCruise * cruiseTime;
+    var crawlDist = Math.max(0, s.distance - cruiseDist);
+    var chunks = Math.max(1, Math.min(60, Math.round(s.distance / 250)));
+    var i;
+    for (i = 0; i < chunks; i++) {
+      if (cruiseTime > 0) sim.advance(cruiseDist / chunks, cruiseTime / chunks);
+      if (crawlTime > 0) sim.advance(crawlDist / chunks, crawlTime / chunks);
+    }
+  });
+  return sim;
+}
+
+var lastEstimateText = "";
+var estimating = false;
+
+function runEstimate(){
+  if (estimating) return;
+  estimating = true;
+  hideEstimateError();
+  var btn = $("estimateBtn");
+  btn.disabled = true;
+  btn.textContent = "Working out the fare…";
+  var start = journeyDate();
+  var fromPlace = null, toPlace = null;
+
+  resolveField(pickupField, "pickup")
+    .then(function(p){ fromPlace = p; return resolveField(dropoffField, "drop-off"); })
+    .then(function(d){ toPlace = d; autoSuggestExtras(); return fetchRoute(fromPlace, toPlace); })
+    .then(function(route){
+      var tf = trafficFactor(start);
+      var lightF = 1 + (tf.f - 1) * 0.45;  // much less waiting
+      var heavyF = 1 + (tf.f - 1) * 1.70;  // heavy delays
+      var main = simulateRoute(route.steps, start, tf.f);
+      var light = simulateRoute(route.steps, start, lightF);
+      var heavy = simulateRoute(route.steps, start, heavyF);
+      var extras = extrasTotal(estimateExtrasState, start);
+
+      var total = main.farePence + extras.total;
+      var low = Math.min(light.farePence, main.farePence) + extras.total;
+      var high = Math.max(heavy.farePence, main.farePence) + extras.total;
+
+      var miles = main.totalDist / 1609.344;
+      var mins = main.totalTime / 60;
+      var tariffs = Object.keys(main.tariffsUsed).sort().join(" → ");
+
+      var past = start.getTime() < Date.now() - 10*60000;
+      $("resultCap").textContent = past ? "Reconstructed fare" : "Estimated fare";
+      $("resultFare").textContent = fmt(total);
+      $("resultRange").innerHTML = "Realistically <strong>" + fmtShort(low) + " – " +
+        fmtShort(high) + "</strong> depending on traffic";
+      $("statMiles").innerHTML = miles.toFixed(1) + " <small>miles</small>";
+      $("statMins").innerHTML = Math.round(mins) + " <small>min</small>";
+      $("statTariff").innerHTML = tariffs + (main.totalDist >= 9581.7 ? " <small>+ over-6-mile rate</small>" : "");
+      $("statTraffic").innerHTML = "×" + tf.f.toFixed(2) + " <small>" + esc(tf.label) + "</small>";
+
+      var rows = "";
+      rows += brow("Meter fare (" + tariffs + ", " + miles.toFixed(1) + " mi, " +
+        Math.round(mins) + " min)", fmt(main.farePence));
+      rows += brow("&nbsp;&nbsp;· 20p steps by distance", main.distUnits + " steps");
+      rows += brow("&nbsp;&nbsp;· 20p steps in slow traffic / waiting", main.timeUnits + " steps");
+      extras.lines.forEach(function(l){ rows += brow(esc(l.name), fmt(l.pence)); });
+      rows += '<div class="brow total"><span class="l">Total</span><span class="r">' +
+        fmt(total) + "</span></div>";
+      $("resultBreakdown").innerHTML = rows;
+
+      var roads = [];
+      route.steps.forEach(function(s){
+        if (s.name && s.distance >= 400 && roads[roads.length-1] !== s.name) roads.push(s.name);
+      });
+      $("resultVia").textContent =
+        fromPlace.label + " → " + toPlace.label +
+        (roads.length ? " · via " + roads.slice(0,4).join(", ") : "") +
+        ". Traffic allowance ×" + tf.f.toFixed(2) + " on free-flow time (" + tf.label.toLowerCase() +
+        "), charged as waiting/slow time like the real meter; range shows lighter (×" +
+        lightF.toFixed(2) + ") to heavier (×" + heavyF.toFixed(2) + ") traffic on the same route.";
+
+      lastEstimateText =
+        "London taxi estimate: " + fmt(total) +
+        " (realistically " + fmtShort(low) + "–" + fmtShort(high) + ")\n" +
+        fromPlace.label + " → " + toPlace.label + "\n" +
+        miles.toFixed(1) + " miles · about " + Math.round(mins) + " min · Tariff " + tariffs +
+        (extras.lines.length ? "\nExtras: " + extras.lines.map(function(l){
+          return l.name + " " + fmt(l.pence); }).join(", ") : "") +
+        "\nEstimate only — the meter shows the maximum payable.";
+
+      $("estimateResult").hidden = false;
+      $("estimateResult").scrollIntoView({ behavior:"smooth", block:"nearest" });
+    })
+    .catch(function(err){
+      if (err && err.title) showEstimateError(err.title, err.text);
+      else showEstimateError("Couldn't get the route",
+        "The address/route service didn't answer — check your connection and try again. " +
+        "Nothing was charged or booked.");
+    })
+    .then(function(){
+      estimating = false;
+      btn.disabled = false;
+      btn.textContent = "Get estimate";
+    });
+}
+function brow(l, r){
+  return '<div class="brow"><span class="l">' + l + '</span><span class="r">' + r + "</span></div>";
+}
+$("estimateBtn").addEventListener("click", runEstimate);
+
+$("copyEstimateBtn").addEventListener("click", function(){
+  var btn = $("copyEstimateBtn");
+  function done(){ btn.textContent = "Copied ✓"; setTimeout(function(){ btn.textContent = "Copy estimate"; }, 1800); }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(lastEstimateText).then(done).catch(function(){ fallbackCopy(); });
+  } else fallbackCopy();
+  function fallbackCopy(){
+    var ta = document.createElement("textarea");
+    ta.value = lastEstimateText;
+    ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); done(); } catch(e) { btn.textContent = "Copy failed"; }
+    document.body.removeChild(ta);
+  }
+});
+$("toMeterBtn").addEventListener("click", function(){ showPanel("meter"); });
+
+refreshWhenNote();
+</script>
+
+<script>
+"use strict";
+/* ================= Live meter ================= */
+/* Road-test tuning: against the real meter this one finished about 20p
+   (one step) behind, because GPS fixes joined by straight lines cut
+   corners and under-read the road distance. Count live GPS distance
+   3% higher so each 20p step is reached a little sooner. Live meter
+   only — the estimate engine and the £4.40 flag fall are unchanged. */
+var GPS_DISTANCE_CALIBRATION = 1.03;
+var meterExtrasState = { booked:false, heathrowRank:false, heathrowDrop:false, cityDrop:false };
+var meterExtrasBox = $("meterExtras");
+buildExtras(meterExtrasBox, meterExtrasState, function(){ meterRender(); saveMeter(); });
+
+var meter = {
+  state: "ready",        // ready | running | paused | finished
+  sim: null,
+  startedAt: null,
+  lastTickMs: 0,
+  timer: null,
+  watchId: null,
+  lastFix: null,         // {lat, lon, t}
+  pendingDist: 0,        // GPS metres waiting to be fed to the sim
+  speedMph: 0,
+  gpsText: "Off",
+  wakeLock: null,
+  lastSavedAtMs: 0,      // wall-clock time the fare is accounted up to
+  backgroundSinceMs: null, // when the page went to the background, if running
+  catchUp: null          // pending background catch-up segment, if any
+};
+
+function meterExtrasDate(){
+  return meter.startedAt || new Date();
+}
+function meterRefreshXmas(){
+  $("meterXmas").hidden = !christmasApplies(meterExtrasDate());
+}
+function meterRender(){
+  var fare = meter.sim ? meter.sim.farePence : 440;
+  var extras = extrasTotal(meterExtrasState, meterExtrasDate());
+  $("meterFare").textContent = fmt(fare);
+  if (extras.total > 0) {
+    $("meterExtrasLine").innerHTML = "Extras " + fmt(extras.total) +
+      " · <strong>Total " + fmt(fare + extras.total) + "</strong>";
+  } else {
+    $("meterExtrasLine").textContent = meter.state === "finished" ? "No extras added" : "";
+  }
+  var secs = meter.sim ? Math.floor(meter.sim.totalTime) : 0;
+  var mm = Math.floor(secs/60), ss = secs % 60;
+  $("mTime").textContent = mm + ":" + (ss<10?"0":"") + ss;
+  var miles = meter.sim ? meter.sim.totalDist / 1609.344 : 0;
+  $("mDist").innerHTML = miles.toFixed(2) + " <small>mi</small>";
+  $("mSpeed").innerHTML = Math.round(meter.speedMph) + " <small>mph</small>";
+  $("mGps").textContent = meter.gpsText;
+  var t = meter.sim ? meter.sim.currentTariff() : tariffAt(new Date());
+  $("meterTariff").textContent = "Tariff " + t + " · " + TARIFF_INFO[t].perMile;
+  meterRefreshXmas();
+}
+function meterSetStatus(){
+  var el = $("meterStatus");
+  var labels = { ready:"Ready", running:"● Meter running", paused:"Paused", finished:"Finished" };
+  el.textContent = labels[meter.state];
+  el.className = "badge" + (meter.state === "running" ? " on" :
+    meter.state === "paused" ? " paused" : "");
+  var main = $("meterMainBtn");
+  if (meter.state === "ready") main.textContent = "▶ Start meter";
+  else if (meter.state === "running") main.textContent = "❚❚ Pause";
+  else if (meter.state === "paused") main.textContent = "▶ Resume";
+  else main.textContent = "▶ New journey";
+  $("meterFinishBtn").disabled = !(meter.state === "running" || meter.state === "paused");
+}
+
+function requestWakeLock(){
+  if (!("wakeLock" in navigator) || meter.wakeLock) return;
+  navigator.wakeLock.request("screen").then(function(lock){
+    meter.wakeLock = lock;
+    lock.addEventListener("release", function(){
+      if (meter.wakeLock === lock) meter.wakeLock = null;
+    });
+  }).catch(function(){ /* not critical; re-requested on return to foreground */ });
+}
+function releaseWakeLock(){
+  if (meter.wakeLock) { try { meter.wakeLock.release(); } catch(e){} meter.wakeLock = null; }
+}
+
+/* ================= Background catch-up =================
+   iPhone pauses background pages: timers and GPS stop, so a running meter
+   falls behind. The meter state is saved on every update and when the page
+   is hidden/closed. On return (or page load) the missed stretch is charged
+   as ONE segment — straight-line GPS distance over the elapsed wall-clock
+   time — through the same 20p-step simulation, so distance and time charge
+   whichever is greater per step, never both (no double-counting), and
+   tariff boundaries inside the gap are respected. While hidden, ticks and
+   GPS fixes are ignored so the whole gap stays in that one segment. */
+var METER_KEY = "londonTaxiMeter.v1";
+
+function saveMeter(){
+  try {
+    if (meter.state === "ready" || !meter.sim) {
+      localStorage.removeItem(METER_KEY);
+      return;
+    }
+    var s = meter.sim;
+    localStorage.setItem(METER_KEY, JSON.stringify({
+      v: 1,
+      state: meter.state,
+      startedAt: meter.startedAt ? meter.startedAt.getTime() : null,
+      // While a catch-up is pending, keep the original gap start so a page
+      // kill mid-catch-up redoes the same segment instead of losing it.
+      savedAt: meter.catchUp ? meter.catchUp.gapStartMs : (meter.lastSavedAtMs || Date.now()),
+      backgroundSince: meter.backgroundSinceMs || null,
+      extras: meterExtrasState,
+      lastFix: meter.catchUp ? meter.catchUp.anchorFix : meter.lastFix,
+      pendingDist: meter.catchUp ? meter.catchUp.pendingDist : meter.pendingDist,
+      sim: {
+        clockMs: s.clockMs, farePence: s.farePence,
+        totalDist: s.totalDist, totalTime: s.totalTime,
+        distSince: s.distSince, timeSince: s.timeSince,
+        inInitial: s.inInitial, tariffsUsed: s.tariffsUsed,
+        distUnits: s.distUnits, timeUnits: s.timeUnits,
+        stepD: s.stepD, stepT: s.stepT
+      }
+    }));
+  } catch(e) { /* storage unavailable: meter still works in front */ }
+}
+
+function fmtGapDuration(ms){
+  var secs = Math.round(ms / 1000);
+  if (secs < 60) return secs + " sec";
+  var mins = ms / 60000;
+  if (mins < 10) return (Math.round(mins * 10) / 10).toString().replace(/\.0$/, "") + " min";
+  return Math.round(mins) + " min";
+}
+function showBgBanner(mainText, detailText){
+  $("bgBannerText").textContent = mainText;
+  $("bgBannerDetail").textContent = detailText || "";
+  $("bgBanner").hidden = false;
+}
+function hideBgBanner(){ $("bgBanner").hidden = true; }
+$("bgBannerDismiss").addEventListener("click", hideBgBanner);
+
+function restartGps(){
+  if (!navigator.geolocation) return;
+  if (meter.watchId !== null) {
+    try { navigator.geolocation.clearWatch(meter.watchId); } catch(e){}
+    meter.watchId = null;
+  }
+  startGps(); // keeps meter.lastFix: the pre-background anchor position
+}
+
+/* Begin catching up the stretch from gapStartMs (fare accounted up to then)
+   to now. Waits briefly for a fresh GPS fix to measure the straight-line
+   distance; falls back to charging by time only. */
+function beginCatchUp(gapStartMs, backgroundSinceMs){
+  if (meter.state !== "running" || !meter.sim || meter.catchUp) return;
+  var now = Date.now();
+  var bgSince = backgroundSinceMs || gapStartMs;
+  meter.backgroundSinceMs = null;
+  if (now - gapStartMs < 3000) { meter.lastTickMs = gapStartMs; return; }
+  meter.catchUp = {
+    gapStartMs: gapStartMs,
+    backgroundSinceMs: bgSince,
+    returnMs: now,
+    anchorFix: meter.lastFix,
+    pendingDist: meter.pendingDist,
+    bestFix: null,
+    timer: null
+  };
+  if (now - bgSince >= 10000) {
+    showBgBanner(
+      "Meter was in background for " + fmtGapDuration(now - bgSince) + " — catching up…",
+      "Getting a GPS fix to measure the missed distance.");
+  }
+  restartGps();
+  meterRender();
+  if (!meter.catchUp.anchorFix || !navigator.geolocation) {
+    applyCatchUp(null);
+    return;
+  }
+  var waitMs = (now - gapStartMs < 20000) ? 3000 : 9000;
+  navigator.geolocation.getCurrentPosition(
+    function(pos){ onCatchUpFix(pos); },
+    function(err){
+      if (err && err.code === 1 && meter.catchUp) applyCatchUp(meter.catchUp.bestFix);
+    },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: waitMs });
+  meter.catchUp.timer = setTimeout(function(){
+    if (meter.catchUp) applyCatchUp(meter.catchUp.bestFix);
+  }, waitMs);
+}
+
+/* A GPS fix arriving while a catch-up is pending: the first accurate, fresh
+   fix is the end point of the missed stretch. */
+function onCatchUpFix(pos){
+  var cu = meter.catchUp;
+  if (!cu) return;
+  var c = pos.coords, t = pos.timestamp || Date.now();
+  if (t < cu.returnMs - 20000) return; // stale cached fix from before the gap
+  var fix = {
+    lat: c.latitude, lon: c.longitude, t: t,
+    accuracy: (typeof c.accuracy === "number") ? c.accuracy : 999,
+    speedMph: (typeof c.speed === "number" && c.speed >= 0) ? c.speed * 2.23694 : null
+  };
+  meter.gpsText = fix.accuracy <= 25 ? "Good" : fix.accuracy <= 60 ? "Fair" : "Weak";
+  if (fix.accuracy <= 60) { applyCatchUp(fix); return; }
+  if (!cu.bestFix || fix.accuracy < cu.bestFix.accuracy) cu.bestFix = fix;
+}
+
+/* Charge the whole missed stretch as one segment: straight-line distance
+   over the elapsed time. The 20p-step simulation charges by distance or by
+   time, whichever allowance runs out first, so nothing is double-counted. */
+function applyCatchUp(fix){
+  var cu = meter.catchUp;
+  if (!cu || !meter.sim) return;
+  meter.catchUp = null;
+  if (cu.timer) clearTimeout(cu.timer);
+  var now = Date.now();
+  var gapSec = Math.max(0, (now - cu.gapStartMs) / 1000);
+  var dist = cu.pendingDist || 0;
+  var straight = 0, usedGps = false;
+  if (fix && cu.anchorFix && fix.accuracy <= 100) {
+    straight = haversineM(cu.anchorFix.lat, cu.anchorFix.lon, fix.lat, fix.lon);
+    var implied = gapSec > 0 ? straight / gapSec : 0; // m/s
+    if (isFinite(straight) && implied <= 45) { // reject wild GPS jumps
+      dist += straight * GPS_DISTANCE_CALIBRATION;
+      usedGps = true;
+    } else {
+      straight = 0;
+    }
+  }
+  var fareBefore = meter.sim.farePence;
+  meter.sim.clockMs = cu.gapStartMs; // tariff boundaries land inside the gap
+  meter.sim.advance(dist, gapSec);
+  meter.pendingDist = 0;
+  if (fix) {
+    meter.lastFix = { lat: fix.lat, lon: fix.lon, t: fix.t || now };
+    if (typeof fix.speedMph === "number") meter.speedMph = fix.speedMph;
+  }
+  meter.lastTickMs = now;
+  meter.lastSavedAtMs = now;
+  var bgMs = now - cu.backgroundSinceMs;
+  if (bgMs >= 10000) {
+    var detail;
+    if (usedGps) {
+      detail = "Added " + (straight * GPS_DISTANCE_CALIBRATION / 1609.344).toFixed(2) +
+        " mi straight-line (GPS calibration +3% included) plus the elapsed time; fare +" +
+        fmt(meter.sim.farePence - fareBefore) + ".";
+    } else if (cu.anchorFix) {
+      detail = "No GPS fix on return, so charged by time only; fare +" +
+        fmt(meter.sim.farePence - fareBefore) + ".";
+    } else {
+      detail = "No GPS position from before, so charged by time only; fare +" +
+        fmt(meter.sim.farePence - fareBefore) + ".";
+    }
+    showBgBanner(
+      "Meter was in background for " + fmtGapDuration(bgMs) +
+        " — fare caught up, keep meter in front for exact fare",
+      detail);
+  }
+  meterRender();
+  saveMeter();
+}
+
+function cancelCatchUp(){
+  if (meter.catchUp && meter.catchUp.timer) clearTimeout(meter.catchUp.timer);
+  meter.catchUp = null;
+  meter.backgroundSinceMs = null;
+}
+
+/* Restore a saved meter on page load. A running meter catches up the time
+   since it was last saved; paused/finished meters come back as they were. */
+function restoreMeter(){
+  var raw = null;
+  try { raw = localStorage.getItem(METER_KEY); } catch(e) { return false; }
+  if (!raw) return false;
+  var d = null;
+  try { d = JSON.parse(raw); } catch(e) { /* fall through to discard */ }
+  var valid = d && d.v === 1 && d.sim &&
+    (d.state === "running" || d.state === "paused" || d.state === "finished") &&
+    isFinite(d.startedAt) && isFinite(d.savedAt) &&
+    isFinite(d.sim.farePence) && isFinite(d.sim.totalDist) && isFinite(d.sim.totalTime);
+  // A taxi journey never runs over a day: an older save is a forgotten
+  // meter, not a fare to resurrect.
+  if (!valid || Date.now() - d.savedAt > 24 * 3600 * 1000 ||
+      d.savedAt > Date.now() + 5 * 60000) {
+    try { localStorage.removeItem(METER_KEY); } catch(e){}
+    return false;
+  }
+  meter.state = d.state;
+  meter.startedAt = new Date(d.startedAt);
+  var sim = new MeterSim(meter.startedAt);
+  sim.clockMs = isFinite(d.sim.clockMs) ? d.sim.clockMs : d.savedAt;
+  sim.farePence = d.sim.farePence;
+  sim.totalDist = d.sim.totalDist;
+  sim.totalTime = d.sim.totalTime;
+  sim.distSince = +d.sim.distSince || 0;
+  sim.timeSince = +d.sim.timeSince || 0;
+  sim.inInitial = !!d.sim.inInitial;
+  sim.tariffsUsed = (d.sim.tariffsUsed && typeof d.sim.tariffsUsed === "object")
+    ? d.sim.tariffsUsed : {};
+  sim.distUnits = +d.sim.distUnits || 0;
+  sim.timeUnits = +d.sim.timeUnits || 0;
+  if (isFinite(d.sim.stepD)) sim.stepD = d.sim.stepD;
+  if (isFinite(d.sim.stepT)) sim.stepT = d.sim.stepT;
+  meter.sim = sim;
+  meter.lastFix = (d.lastFix && isFinite(d.lastFix.lat) && isFinite(d.lastFix.lon))
+    ? d.lastFix : null;
+  meter.pendingDist = +d.pendingDist || 0;
+  meter.lastSavedAtMs = d.savedAt;
+  meter.lastTickMs = Date.now();
+  EXTRAS.forEach(function(x){
+    meterExtrasState[x.id] = !!(d.extras && d.extras[x.id]);
+  });
+  syncExtras(meterExtrasBox, meterExtrasState);
+  if (meter.state !== "finished") {
+    meter.gpsText = "Finding…";
+    startGps();
+    if (meter.timer) clearInterval(meter.timer);
+    meter.timer = setInterval(meterTick, 250);
+  } else {
+    meter.gpsText = "Off";
+  }
+  meterSetStatus();
+  meterRender();
+  showPanel("meter");
+  if (meter.state === "running") {
+    requestWakeLock();
+    beginCatchUp(d.savedAt, isFinite(d.backgroundSince) ? d.backgroundSince : d.savedAt);
+  }
+  return true;
+}
+
+document.addEventListener("visibilitychange", function(){
+  if (document.visibilityState === "hidden") {
+    if (meter.state === "running" && !meter.backgroundSinceMs && !meter.catchUp) {
+      meter.backgroundSinceMs = Date.now();
+    }
+    saveMeter();
+  } else if (document.visibilityState === "visible" && meter.state === "running") {
+    requestWakeLock();
+    if (!meter.catchUp) {
+      var gapStart = meter.lastSavedAtMs || Date.now();
+      if (meter.backgroundSinceMs || Date.now() - gapStart > 15000) {
+        beginCatchUp(gapStart, meter.backgroundSinceMs || gapStart);
+      }
+    }
+  }
+});
+window.addEventListener("pagehide", function(){
+  if (meter.state === "running" && !meter.backgroundSinceMs && !meter.catchUp) {
+    meter.backgroundSinceMs = Date.now();
+  }
+  saveMeter();
+});
+
+function onFix(pos){
+  var c = pos.coords;
+  var now = pos.timestamp || Date.now();
+  // While hidden, keep the pre-background position as the catch-up anchor;
+  // the whole missed stretch is charged as one segment on return.
+  if (document.hidden && meter.state === "running") return;
+  meter.gpsText = c.accuracy <= 25 ? "Good" : c.accuracy <= 60 ? "Fair" : "Weak";
+  if (typeof c.speed === "number" && c.speed >= 0) {
+    meter.speedMph = c.speed * 2.23694;
+  }
+  if (meter.catchUp) { onCatchUpFix(pos); meterRender(); return; }
+  // Page froze without a visibility event (e.g. device slept): a fix far
+  // from the last one in time starts the same catch-up, before any of the
+  // missed distance is added piecemeal.
+  if (meter.state === "running" && meter.lastSavedAtMs &&
+      Date.now() - meter.lastSavedAtMs > 20000 &&
+      meter.lastFix && now - meter.lastFix.t > 20000) {
+    beginCatchUp(meter.lastSavedAtMs, meter.lastSavedAtMs);
+    if (meter.catchUp) { onCatchUpFix(pos); meterRender(); return; }
+  }
+  if (meter.state !== "running") {
+    meter.lastFix = { lat:c.latitude, lon:c.longitude, t:now };
+    meterRender();
+    return;
+  }
+  if (meter.lastFix) {
+    var d = haversineM(meter.lastFix.lat, meter.lastFix.lon, c.latitude, c.longitude);
+    var dt = (now - meter.lastFix.t) / 1000;
+    var implied = dt > 0 ? d / dt : 0; // m/s
+    var usable = c.accuracy <= 60 && implied <= 45; // reject wild jumps (>100 mph)
+    // Ignore standstill drift: tiny moves at walking pace or slower.
+    if (usable && !(d < 5 && implied < 1.2)) {
+      meter.pendingDist += d * GPS_DISTANCE_CALIBRATION;
+      if (!(typeof c.speed === "number" && c.speed >= 0)) {
+        meter.speedMph = implied * 2.23694;
+      }
+    }
+    if (usable || d > 100) {
+      meter.lastFix = { lat:c.latitude, lon:c.longitude, t:now };
+    }
+  } else {
+    meter.lastFix = { lat:c.latitude, lon:c.longitude, t:now };
+  }
+  meterRender();
+  saveMeter();
+}
+function onFixError(err){
+  meter.gpsText = err && err.code === 1 ? "Not allowed" : "No signal";
+  if (meter.catchUp && err && err.code === 1) applyCatchUp(meter.catchUp.bestFix);
+  meterRender();
+}
+function startGps(){
+  if (!navigator.geolocation) { meter.gpsText = "No GPS"; meterRender(); return; }
+  if (meter.watchId !== null) return;
+  meter.gpsText = "Finding…";
+  meter.watchId = navigator.geolocation.watchPosition(onFix, onFixError, {
+    enableHighAccuracy: true, maximumAge: 1000, timeout: 20000
+  });
+}
+function stopGps(){
+  if (meter.watchId !== null && navigator.geolocation) {
+    navigator.geolocation.clearWatch(meter.watchId);
+  }
+  meter.watchId = null;
+  meter.lastFix = null;
+  meter.speedMph = 0;
+}
+
+function meterTick(){
+  if (meter.state !== "running" || !meter.sim) return;
+  // Hidden: don't charge piecemeal — the gap is caught up as one segment
+  // (distance-or-time, no double-counting) when the page returns.
+  if (document.hidden) return;
+  if (meter.catchUp) { meter.lastTickMs = Date.now(); return; }
+  var nowMs = Date.now();
+  var dt = (nowMs - meter.lastTickMs) / 1000;
+  if (dt > 20) {
+    // Timers were suspended (background / sleep) without us seeing it:
+    // catch the whole stretch up instead of charging time only.
+    var gapStart = meter.lastSavedAtMs || meter.lastTickMs;
+    beginCatchUp(gapStart, gapStart);
+    return;
+  }
+  meter.lastTickMs = nowMs;
+  if (dt > 0) {
+    // Keep the sim clock aligned to real time (tariff boundaries).
+    meter.sim.clockMs = nowMs - dt * 1000;
+    meter.sim.advance(meter.pendingDist, dt);
+    meter.pendingDist = 0;
+    meter.lastSavedAtMs = nowMs;
+  }
+  meterRender();
+  saveMeter();
+}
+
+function meterStart(){
+  cancelCatchUp();
+  hideBgBanner();
+  meter.sim = new MeterSim(new Date());
+  meter.startedAt = new Date();
+  meter.pendingDist = 0;
+  meter.state = "running";
+  meter.lastTickMs = Date.now();
+  meter.lastSavedAtMs = meter.lastTickMs;
+  startGps();
+  requestWakeLock();
+  if (meter.timer) clearInterval(meter.timer);
+  meter.timer = setInterval(meterTick, 250);
+  meterSetStatus();
+  meterRender();
+  saveMeter();
+}
+function meterPause(){
+  // Settle the fare up to now (including any background catch-up) first.
+  if (meter.catchUp) applyCatchUp(meter.catchUp.bestFix);
+  else if (meter.state === "running") meterTick();
+  meter.state = "paused";
+  meter.pendingDist = 0;
+  meter.lastFix = null; // don't count distance covered while paused
+  meter.speedMph = 0;
+  meter.lastSavedAtMs = Date.now();
+  releaseWakeLock();
+  meterSetStatus();
+  meterRender();
+  saveMeter();
+}
+function meterResume(){
+  meter.state = "running";
+  meter.lastTickMs = Date.now();
+  meter.lastSavedAtMs = meter.lastTickMs;
+  meter.lastFix = null;
+  meter.pendingDist = 0;
+  requestWakeLock();
+  meterSetStatus();
+  meterRender();
+  saveMeter();
+}
+function meterFinish(){
+  // Settle any pending GPS distance / background catch-up before freezing.
+  if (meter.catchUp) applyCatchUp(meter.catchUp.bestFix);
+  else if (meter.state === "running") meterTick();
+  meter.state = "finished";
+  meter.lastSavedAtMs = Date.now();
+  if (meter.timer) { clearInterval(meter.timer); meter.timer = null; }
+  stopGps();
+  meter.gpsText = "Off";
+  releaseWakeLock();
+  meterSetStatus();
+  meterRender();
+  saveMeter();
+}
+function meterReset(){
+  cancelCatchUp();
+  hideBgBanner();
+  if (meter.timer) { clearInterval(meter.timer); meter.timer = null; }
+  stopGps();
+  releaseWakeLock();
+  meter.state = "ready";
+  meter.sim = null;
+  meter.startedAt = null;
+  meter.pendingDist = 0;
+  meter.lastSavedAtMs = 0;
+  meter.gpsText = "Off";
+  meterSetStatus();
+  meterRender();
+  saveMeter(); // ready state clears the saved meter
+}
+
+$("meterMainBtn").addEventListener("click", function(){
+  if (meter.state === "ready" || meter.state === "finished") meterStart();
+  else if (meter.state === "running") meterPause();
+  else if (meter.state === "paused") meterResume();
+});
+$("meterFinishBtn").addEventListener("click", meterFinish);
+$("meterResetBtn").addEventListener("click", meterReset);
+
+if (!restoreMeter()) {
+  meterSetStatus();
+  meterRender();
+}
+tickClock();
+</script>
+</body>
+</html>
