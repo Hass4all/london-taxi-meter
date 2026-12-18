@@ -538,7 +538,7 @@
           <p class="gps-note">Exactly like the real meter — 20p steps, by distance above about
           10.4&nbsp;mph and by time in slow traffic or waiting. If you switch away mid-journey,
           the meter records GPS in the background where the phone allows it and catches the fare
-          up when you return. Keeping it in front is still the most exact. GPS distance is calibrated +3% to match the real meter.</p>
+          up when you return. Keeping it in front is still the most exact. GPS distance is calibrated +7% to match the real meter.</p>
         </div>
       </details>
     </div>
@@ -1263,7 +1263,7 @@ refreshWhenNote();
    corners and under-read the road distance. Count live GPS distance
    3% higher so each 20p step is reached a little sooner. Live meter
    only — the estimate engine and the £4.40 flag fall are unchanged. */
-var GPS_DISTANCE_CALIBRATION = 1.03;
+var GPS_DISTANCE_CALIBRATION = 1.07;
 var meterExtrasState = { booked:false, heathrowRank:false, heathrowDrop:false, cityDrop:false };
 var meterExtrasBox = $("meterExtras");
 buildExtras(meterExtrasBox, meterExtrasState, function(){
@@ -1524,7 +1524,7 @@ function applyCatchUp(fix){
     var detail;
     if (usedGps) {
       detail = "Added " + (straight * GPS_DISTANCE_CALIBRATION / 1609.344).toFixed(2) +
-        " mi straight-line (GPS calibration +3% included) plus the elapsed time; fare +" +
+        " mi straight-line (GPS calibration +7% included) plus the elapsed time; fare +" +
         fmt(meter.sim.farePence - fareBefore) + ".";
     } else if (cu.anchorFix) {
       detail = "No GPS fix on return, so charged by time only; fare +" +
@@ -1702,9 +1702,9 @@ function onFix(pos){
     var d = haversineM(meter.lastFix.lat, meter.lastFix.lon, c.latitude, c.longitude);
     var dt = (now - meter.lastFix.t) / 1000;
     var implied = dt > 0 ? d / dt : 0; // m/s
-    var usable = c.accuracy <= 60 && implied <= 45; // reject wild jumps (>100 mph)
+    var usable = c.accuracy <= 80 && implied <= 45; // reject wild jumps (>100 mph)
     // Ignore standstill drift: tiny moves at walking pace or slower.
-    if (usable && !(d < 5 && implied < 1.2)) {
+    if (usable && !(d < 3 && implied < 1.2)) {
       meter.pendingDist += d * GPS_DISTANCE_CALIBRATION;
       if (!(typeof c.speed === "number" && c.speed >= 0)) {
         meter.speedMph = implied * 2.23694;
