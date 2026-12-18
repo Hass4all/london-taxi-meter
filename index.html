@@ -899,11 +899,21 @@ function searchPlaces(query){
   if (!/london|uk|england/i.test(q)) variants.push(q + ", London");
   var firstPart = q.split(",")[0].trim();
   if (firstPart && firstPart !== q) variants.push(firstPart);
+  function relevant(items, variant){
+    var token = variant.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/)
+      .filter(function(w){ return w.length > 2 && ["station","train","london","road","street"].indexOf(w) === -1; })[0];
+    if (!token) return items;
+    return items.filter(function(p){
+      return (p.label + " " + (p.sub || "")).toLowerCase().indexOf(token) !== -1;
+    });
+  }
   function tryVariant(i){
     if (i >= variants.length) return Promise.resolve([]);
-    return photonSearch(variants[i]).catch(function(){ return []; }).then(function(items){
+    return nominatimSearch(variants[i]).catch(function(){ return []; }).then(function(items){
+      items = relevant(items, variants[i]);
       if (items.length) return items;
-      return nominatimSearch(variants[i]).catch(function(){ return []; }).then(function(items2){
+      return photonSearch(variants[i]).catch(function(){ return []; }).then(function(items2){
+        items2 = relevant(items2, variants[i]);
         return items2.length ? items2 : tryVariant(i + 1);
       });
     });
