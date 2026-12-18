@@ -315,9 +315,7 @@
   .rm-face{ background:linear-gradient(180deg,#1c0d0d,#0d0505 60%,#180909); border-radius:14px;
     padding:12px 12px 10px; position:relative; overflow:hidden;
     box-shadow:inset 0 0 0 1px #000,inset 0 2px 14px rgba(0,0,0,.9); }
-  .rm-face:after{ content:""; position:absolute; inset:0; pointer-events:none;
-    background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.07) 45%,transparent 60%); }
-  .rm-row{ display:flex; gap:10px; align-items:stretch; }
+  .rm-row{ position:relative; z-index:1; display:flex; gap:10px; align-items:stretch; }
   .rm-cell{ text-align:center; min-width:0; }
   .rm-rate{ flex:0 0 16%; } .rm-state{ flex:0 0 18%; } .rm-fare{ flex:1; } .rm-extras{ flex:0 0 26%; }
   .rm-lab{ font-size:11px; letter-spacing:.14em; color:#8a6a6a; font-weight:700; white-space:nowrap; }
@@ -332,7 +330,7 @@
   .rm-states .on{ color:#ff3b30; text-shadow:0 0 8px rgba(255,40,30,.85); }
   .rm-divider{ width:2px; border-radius:2px; opacity:.8;
     background:linear-gradient(180deg,transparent,#cfd3d6,transparent); }
-  .rm-sub{ display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:8px;
+  .rm-sub{ position:relative; z-index:1; display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:8px;
     font-size:11px; letter-spacing:.1em; color:#7d5c5c; font-weight:700; white-space:nowrap; }
   .rm-sub .hot{ color:#ff3b30; }
   .rm-plate{ background:#e0231c; color:#fff; border-radius:6px; padding:3px 8px; letter-spacing:.05em; }
