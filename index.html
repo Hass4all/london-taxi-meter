@@ -317,7 +317,7 @@
     box-shadow:inset 0 0 0 1px #000,inset 0 2px 14px rgba(0,0,0,.9); }
   .rm-row{ position:relative; z-index:1; display:flex; gap:10px; align-items:stretch; }
   .rm-cell{ text-align:center; min-width:0; }
-  .rm-rate{ flex:0 0 16%; } .rm-state{ flex:0 0 18%; } .rm-fare{ flex:1; } .rm-extras{ flex:0 0 26%; }
+  .rm-rate{ flex:0 0 13%; } .rm-state{ flex:0 0 16%; } .rm-fare{ flex:1; } .rm-extras{ flex:0 0 23%; }
   .rm-lab{ font-size:11px; letter-spacing:.14em; color:#8a6a6a; font-weight:700; white-space:nowrap; }
   .rm-lab .hot{ color:#ff3b30; text-shadow:0 0 8px rgba(255,40,30,.8); }
   .rm-led{ font-family:"IBM Plex Mono",ui-monospace,monospace; font-weight:700; color:#ff2a1e; line-height:1.08;
@@ -472,14 +472,6 @@
   <!-- ============ LIVE METER ============ -->
   <section id="meterPanel" role="tabpanel" aria-labelledby="tabMeter" hidden>
     <div class="card">
-      <div class="bg-banner" id="bgBanner" role="alert" hidden>
-        <div class="grow">
-          <div class="main" id="bgBannerText"></div>
-          <div class="detail" id="bgBannerDetail"></div>
-        </div>
-        <button type="button" id="bgBannerDismiss" aria-label="Dismiss background warning">✕</button>
-      </div>
-
       <span class="visually-hidden" id="meterStatus" role="status">Ready</span>
       <div class="real-meter" aria-label="Live taxi meter">
         <div class="rm-face">
@@ -499,12 +491,12 @@
             </div>
             <div class="rm-divider" aria-hidden="true"></div>
             <div class="rm-cell rm-fare">
-              <div class="rm-lab">£&nbsp; TOTAL&nbsp; <span class="hot">FARE</span></div>
+              <div class="rm-lab">£&nbsp; <span class="hot">FARE</span></div>
               <div class="rm-led" id="meterFare">4.40</div>
             </div>
             <div class="rm-divider" aria-hidden="true"></div>
             <div class="rm-cell rm-extras">
-              <div class="rm-lab">P&nbsp; £&nbsp; <span class="hot">EXTRAS</span></div>
+              <div class="rm-lab">£&nbsp; <span class="hot">EXTRAS</span></div>
               <div class="rm-led" id="ledExtras">0.00</div>
             </div>
           </div>
@@ -1358,8 +1350,16 @@ function meterRefreshXmas(){
 function meterRender(){
   var fare = meter.sim ? meter.sim.farePence : 440;
   var extras = extrasTotal(meterExtrasState, meterExtrasDate());
-  $("meterFare").textContent = (fare / 100).toFixed(2);
-  $("ledExtras").textContent = (extras.total / 100).toFixed(2);
+  var fareText = (fare / 100).toFixed(2);
+  var fareEl = $("meterFare");
+  fareEl.textContent = fareText;
+  fareEl.style.fontSize = fareText.length >= 7 ? "6.2vw" :
+    fareText.length === 6 ? "7.2vw" : fareText.length === 5 ? "8vw" : "";
+  var extrasText = (extras.total / 100).toFixed(2);
+  var extrasEl = $("ledExtras");
+  extrasEl.textContent = extrasText;
+  extrasEl.style.fontSize = extrasText.length >= 6 ? "4.2vw" :
+    extrasText.length === 5 ? "4.8vw" : "";
   $("stForHire").className = (meter.state === "ready" || meter.state === "finished") ? "on" : "";
   $("stHired").className = meter.state === "running" ? "on" : "";
   $("stStopped").className = meter.state === "paused" ? "on" : "";
@@ -1450,13 +1450,8 @@ function fmtGapDuration(ms){
   if (mins < 10) return (Math.round(mins * 10) / 10).toString().replace(/\.0$/, "") + " min";
   return Math.round(mins) + " min";
 }
-function showBgBanner(mainText, detailText){
-  $("bgBannerText").textContent = mainText;
-  $("bgBannerDetail").textContent = detailText || "";
-  $("bgBanner").hidden = false;
-}
-function hideBgBanner(){ $("bgBanner").hidden = true; }
-$("bgBannerDismiss").addEventListener("click", hideBgBanner);
+function showBgBanner(){ /* banner removed at user request; catch-up is silent */ }
+function hideBgBanner(){}
 
 function restartGps(){
   if (!navigator.geolocation) return;
