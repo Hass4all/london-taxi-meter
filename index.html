@@ -307,6 +307,51 @@
   @media (prefers-reduced-motion:reduce){
     *{ transition:none !important; }
   }
+
+  /* Real meter unit (live tab) */
+  .real-meter{ background:linear-gradient(180deg,#3a3d40,#17181a 55%,#26282b); border-radius:22px;
+    padding:14px 14px 16px; margin-bottom:14px; color:#ddd;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 10px 24px rgba(0,0,0,.35); }
+  .rm-face{ background:linear-gradient(180deg,#1c0d0d,#0d0505 60%,#180909); border-radius:14px;
+    padding:12px 12px 10px; position:relative; overflow:hidden;
+    box-shadow:inset 0 0 0 1px #000,inset 0 2px 14px rgba(0,0,0,.9); }
+  .rm-face:after{ content:""; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.07) 45%,transparent 60%); }
+  .rm-row{ display:flex; gap:10px; align-items:stretch; }
+  .rm-cell{ text-align:center; min-width:0; }
+  .rm-rate{ flex:0 0 16%; } .rm-state{ flex:0 0 18%; } .rm-fare{ flex:1; } .rm-extras{ flex:0 0 26%; }
+  .rm-lab{ font-size:11px; letter-spacing:.14em; color:#8a6a6a; font-weight:700; white-space:nowrap; }
+  .rm-lab .hot{ color:#ff3b30; text-shadow:0 0 8px rgba(255,40,30,.8); }
+  .rm-led{ font-family:"IBM Plex Mono",ui-monospace,monospace; font-weight:700; color:#ff2a1e; line-height:1.08;
+    white-space:nowrap; text-shadow:0 0 6px rgba(255,30,20,.95),0 0 18px rgba(255,30,20,.55); }
+  .rm-led .ghost{ color:rgba(255,60,45,.15); text-shadow:none; }
+  .rm-rate .rm-led{ font-size:clamp(24px,7vw,36px); }
+  .rm-fare .rm-led{ font-size:clamp(38px,11vw,58px); }
+  .rm-extras .rm-led{ font-size:clamp(20px,6vw,32px); padding-top:8px; }
+  .rm-states{ font-size:11px; letter-spacing:.06em; color:#5f4a4a; font-weight:700; line-height:1.75; padding-top:2px; white-space:nowrap; }
+  .rm-states .on{ color:#ff3b30; text-shadow:0 0 8px rgba(255,40,30,.85); }
+  .rm-divider{ width:2px; border-radius:2px; opacity:.8;
+    background:linear-gradient(180deg,transparent,#cfd3d6,transparent); }
+  .rm-sub{ display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:8px;
+    font-size:11px; letter-spacing:.1em; color:#7d5c5c; font-weight:700; white-space:nowrap; }
+  .rm-sub .hot{ color:#ff3b30; }
+  .rm-plate{ background:#e0231c; color:#fff; border-radius:6px; padding:3px 8px; letter-spacing:.05em; }
+  .rm-controls{ display:flex; align-items:center; gap:12px; margin-top:14px; }
+  .rm-lamp{ width:52px; height:52px; border-radius:50%; flex:none; border:3px solid #101112;
+    background:radial-gradient(circle at 35% 32%,#6b4a47,#3d2321 60%,#241514);
+    box-shadow:inset 0 -4px 8px rgba(0,0,0,.5); transition:box-shadow .3s; }
+  .rm-lamp.on{ background:radial-gradient(circle at 35% 32%,#ffb3ab,#ff2a1e 55%,#8f0f08);
+    box-shadow:0 0 18px rgba(255,40,25,.75),inset 0 -4px 8px rgba(0,0,0,.45); }
+  .rm-oval{ flex:1; background:linear-gradient(180deg,#43464a,#222427); border-radius:999px; padding:10px;
+    display:flex; gap:8px; box-shadow:inset 0 1px 0 rgba(255,255,255,.2); }
+  .rm-oval button{ flex:1; border:0; border-radius:999px; padding:14px 2px; cursor:pointer;
+    background:linear-gradient(180deg,#4a4d51,#2b2d30); color:#e8e8e8; font-weight:700; font-size:14px;
+    font-family:inherit; box-shadow:0 3px 6px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.25); }
+  .rm-oval button:active{ transform:translateY(1px); }
+  .rm-oval button:disabled{ opacity:.4; cursor:default; }
+  .rm-oval .primary{ color:var(--amber); }
+  .visually-hidden{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  @media (max-width:420px){ .rm-lab{ font-size:9px; } .rm-states{ font-size:9px; } .rm-sub{ font-size:9px; } }
 </style>
 </head>
 <body>
@@ -437,13 +482,47 @@
         <button type="button" id="bgBannerDismiss" aria-label="Dismiss background warning">✕</button>
       </div>
 
-      <div class="fare-lcd meter-lcd">
-        <div class="meter-status">
-          <span class="badge" id="meterStatus">Ready</span>
-          <span class="badge tariff" id="meterTariff">Tariff —</span>
+      <span class="visually-hidden" id="meterStatus" role="status">Ready</span>
+      <div class="real-meter" aria-label="Live taxi meter">
+        <div class="rm-face">
+          <div class="rm-row">
+            <div class="rm-cell rm-rate">
+              <div class="rm-lab">RATE</div>
+              <div class="rm-led"><span class="ghost">8</span><span id="meterTariff">1</span></div>
+              <div class="rm-lab">DRIVER</div>
+            </div>
+            <div class="rm-cell rm-state">
+              <div class="rm-lab"><span class="hot">◷</span></div>
+              <div class="rm-states">
+                <div id="stForHire" class="on">FOR HIRE</div>
+                <div id="stHired">HIRED</div>
+                <div id="stStopped">STOPPED</div>
+              </div>
+            </div>
+            <div class="rm-divider" aria-hidden="true"></div>
+            <div class="rm-cell rm-fare">
+              <div class="rm-lab">£&nbsp; TOTAL&nbsp; <span class="hot">FARE</span></div>
+              <div class="rm-led" id="meterFare">4.40</div>
+            </div>
+            <div class="rm-divider" aria-hidden="true"></div>
+            <div class="rm-cell rm-extras">
+              <div class="rm-lab">P&nbsp; £&nbsp; <span class="hot">EXTRAS</span></div>
+              <div class="rm-led" id="ledExtras">0.00</div>
+            </div>
+          </div>
+          <div class="rm-sub">
+            <span class="rm-plate">LTM · GPS</span><span>SELECT</span><span>REVERT</span>
+            <span class="hot">MODE</span><span id="meterExtrasLine">TOTAL £4.40</span><span class="hot">EXTRAS</span>
+          </div>
         </div>
-        <div class="fare-big" id="meterFare">£4.40</div>
-        <div class="meter-extras-line" id="meterExtrasLine"></div>
+        <div class="rm-controls">
+          <div class="rm-lamp" id="meterLamp" aria-hidden="true"></div>
+          <div class="rm-oval">
+            <button class="primary" id="meterMainBtn" type="button">▶ Start</button>
+            <button id="meterFinishBtn" type="button" disabled>Finish</button>
+            <button id="meterResetBtn" type="button">Reset</button>
+          </div>
+        </div>
       </div>
 
       <div class="meter-stats">
@@ -453,15 +532,7 @@
         <div class="stat"><div class="k">GPS</div><div class="v" id="mGps" style="font-size:16px;padding-top:3px;">Off</div></div>
       </div>
 
-      <p class="calibration-note">GPS calibration +3% · distance counted slightly higher to match the real meter</p>
-
       <p class="keep-front"><span class="dot" aria-hidden="true"></span>Meter keeps working in the background and catches up when you return</p>
-
-      <div class="controls">
-        <button class="bigbtn" id="meterMainBtn" type="button">▶ Start meter</button>
-        <button class="finishbtn" id="meterFinishBtn" type="button" disabled>Finish</button>
-      </div>
-      <button class="resetbtn" id="meterResetBtn" type="button">Reset to £4.40</button>
 
       <details class="extras-details extras-inline" id="meterExtrasDetails">
         <summary>Extras <span class="extras-summary" id="meterExtrasSummary">None selected</span></summary>
@@ -483,7 +554,7 @@
           <p class="gps-note">Exactly like the real meter — 20p steps, by distance above about
           10.4&nbsp;mph and by time in slow traffic or waiting. If you switch away mid-journey,
           the meter records GPS in the background where the phone allows it and catches the fare
-          up when you return. Keeping it in front is still the most exact.</p>
+          up when you return. Keeping it in front is still the most exact. GPS distance is calibrated +3% to match the real meter.</p>
         </div>
       </details>
     </div>
@@ -1295,13 +1366,13 @@ function meterRefreshXmas(){
 function meterRender(){
   var fare = meter.sim ? meter.sim.farePence : 440;
   var extras = extrasTotal(meterExtrasState, meterExtrasDate());
-  $("meterFare").textContent = fmt(fare);
-  if (extras.total > 0) {
-    $("meterExtrasLine").innerHTML = "Extras " + fmt(extras.total) +
-      " · <strong>Total " + fmt(fare + extras.total) + "</strong>";
-  } else {
-    $("meterExtrasLine").textContent = meter.state === "finished" ? "No extras added" : "";
-  }
+  $("meterFare").textContent = (fare / 100).toFixed(2);
+  $("ledExtras").textContent = (extras.total / 100).toFixed(2);
+  $("meterExtrasLine").textContent = "TOTAL " + fmt(fare + extras.total);
+  $("stForHire").className = (meter.state === "ready" || meter.state === "finished") ? "on" : "";
+  $("stHired").className = meter.state === "running" ? "on" : "";
+  $("stStopped").className = meter.state === "paused" ? "on" : "";
+  $("meterLamp").className = "rm-lamp" + (meter.state === "running" ? " on" : "");
   var secs = meter.sim ? Math.floor(meter.sim.totalTime) : 0;
   var mm = Math.floor(secs/60), ss = secs % 60;
   $("mTime").textContent = mm + ":" + (ss<10?"0":"") + ss;
@@ -1310,7 +1381,7 @@ function meterRender(){
   $("mSpeed").innerHTML = Math.round(meter.speedMph) + " <small>mph</small>";
   $("mGps").textContent = meter.gpsText;
   var t = meter.sim ? meter.sim.currentTariff() : tariffAt(new Date());
-  $("meterTariff").textContent = "Tariff " + t + " · " + TARIFF_INFO[t].perMile;
+  $("meterTariff").textContent = t;
   meterRefreshXmas();
 }
 function meterSetStatus(){
@@ -1320,10 +1391,10 @@ function meterSetStatus(){
   el.className = "badge" + (meter.state === "running" ? " on" :
     meter.state === "paused" ? " paused" : "");
   var main = $("meterMainBtn");
-  if (meter.state === "ready") main.textContent = "▶ Start meter";
+  if (meter.state === "ready") main.textContent = "▶ Start";
   else if (meter.state === "running") main.textContent = "❚❚ Pause";
   else if (meter.state === "paused") main.textContent = "▶ Resume";
-  else main.textContent = "▶ New journey";
+  else main.textContent = "▶ New";
   $("meterFinishBtn").disabled = !(meter.state === "running" || meter.state === "paused");
 }
 
