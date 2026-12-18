@@ -1,0 +1,13 @@
+{
+  "name": "London Taxi Meter",
+  "short_name": "Taxi Meter",
+  "description": "London black cab fare estimator and live meter using official TfL tariffs.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#0a0c0f",
+  "theme_color": "#0a0c0f",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

@@ -6,7 +6,12 @@
 <meta name="color-scheme" content="dark" />
 <meta name="theme-color" content="#0a0c0f" />
 <meta name="description" content="London black cab fare estimator and live meter using official TfL tariffs." />
-<link rel="icon" href="data:," />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Taxi Meter" />
 <title>London Taxi Meter</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -291,7 +296,6 @@
   details.card th, details.card td{ text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
   details.card th{ color:var(--ink); }
   details.card a{ color:var(--amber); }
-  .disclaimer{ color:var(--faint); font-size:14px; line-height:1.55; margin:4px 2px 0; }
 
   @media (min-width:920px){
     .wrap{ max-width:980px; }
@@ -418,10 +422,6 @@
           </div>
         </div>
 
-        <p class="disclaimer">
-          Estimate only — traffic, closures and the exact route can move the real fare.
-          The official meter shows the maximum payable; agree any fixed fare before the journey starts.
-        </p>
       </div>
     </div>
   </section>
@@ -455,7 +455,7 @@
 
       <p class="calibration-note">GPS calibration +3% · distance counted slightly higher to match the real meter</p>
 
-      <p class="keep-front"><span class="dot" aria-hidden="true"></span>Keep this screen in front — iPhone pauses background pages</p>
+      <p class="keep-front"><span class="dot" aria-hidden="true"></span>Meter keeps working in the background and catches up when you return</p>
 
       <div class="controls">
         <button class="bigbtn" id="meterMainBtn" type="button">▶ Start meter</button>
@@ -477,13 +477,15 @@
         </div>
       </details>
 
-      <p class="gps-note">
-        <strong>How it charges:</strong> exactly like the real meter — 20p steps, by distance
-        above about 10.4&nbsp;mph and by time in slow traffic or waiting. Distance comes from GPS,
-        so a clear view of the sky gives the truest reading. If you switch away or close the page
-        mid-journey, the fare catches up when you come back — but the missed distance is a
-        straight line, so keeping the meter in front is exact.
-      </p>
+      <details class="extras-details extras-inline">
+        <summary>How it charges</summary>
+        <div class="extras-body">
+          <p class="gps-note">Exactly like the real meter — 20p steps, by distance above about
+          10.4&nbsp;mph and by time in slow traffic or waiting. If you switch away mid-journey,
+          the meter records GPS in the background where the phone allows it and catches the fare
+          up when you return. Keeping it in front is still the most exact.</p>
+        </div>
+      </details>
     </div>
   </section>
 
@@ -1279,6 +1281,8 @@ var meter = {
   wakeLock: null,
   lastSavedAtMs: 0,      // wall-clock time the fare is accounted up to
   backgroundSinceMs: null, // when the page went to the background, if running
+  bgDist: 0,              // route metres measured from GPS fixes while hidden
+  bgFix: null,            // last GPS fix received while hidden
   catchUp: null          // pending background catch-up segment, if any
 };
 
@@ -1365,6 +1369,7 @@ function saveMeter(){
       extras: meterExtrasState,
       lastFix: meter.catchUp ? meter.catchUp.anchorFix : meter.lastFix,
       pendingDist: meter.catchUp ? meter.catchUp.pendingDist : meter.pendingDist,
+      bgDist: meter.catchUp ? meter.catchUp.bgDist : meter.bgDist,
       sim: {
         clockMs: s.clockMs, farePence: s.farePence,
         totalDist: s.totalDist, totalTime: s.totalTime,
@@ -1416,6 +1421,7 @@ function beginCatchUp(gapStartMs, backgroundSinceMs){
     returnMs: now,
     anchorFix: meter.lastFix,
     pendingDist: meter.pendingDist,
+    bgDist: meter.bgDist || 0,
     bestFix: null,
     timer: null
   };
@@ -1481,6 +1487,16 @@ function applyCatchUp(fix){
       straight = 0;
     }
   }
+  // GPS fixes that arrived while hidden measure the real route, which is
+  // better than the straight line between the gap's endpoints.
+  var measured = cu.bgDist || 0;
+  if (measured > dist - (cu.pendingDist || 0)) {
+    dist = (cu.pendingDist || 0) + measured;
+    usedGps = true;
+    straight = measured / GPS_DISTANCE_CALIBRATION;
+  }
+  meter.bgDist = 0;
+  meter.bgFix = null;
   var fareBefore = meter.sim.farePence;
   meter.sim.clockMs = cu.gapStartMs; // tariff boundaries land inside the gap
   meter.sim.advance(dist, gapSec);
@@ -1559,6 +1575,7 @@ function restoreMeter(){
   meter.lastFix = (d.lastFix && isFinite(d.lastFix.lat) && isFinite(d.lastFix.lon))
     ? d.lastFix : null;
   meter.pendingDist = +d.pendingDist || 0;
+  meter.bgDist = +d.bgDist || 0;
   meter.lastSavedAtMs = d.savedAt;
   meter.lastTickMs = Date.now();
   EXTRAS.forEach(function(x){
@@ -1584,22 +1601,43 @@ function restoreMeter(){
   return true;
 }
 
+var lastReturnRefreshMs = 0;
+function refreshOnReturn(){
+  // visibilitychange + pageshow + focus can all fire together.
+  var nowMs = Date.now();
+  if (nowMs - lastReturnRefreshMs < 2000) return;
+  lastReturnRefreshMs = nowMs;
+  // Timers pause in the background: refresh clock, tariff and estimate
+  // note straight away, and catch the live meter up.
+  if (typeof tickClock === "function") tickClock();
+  if (typeof refreshWhenNote === "function") refreshWhenNote();
+  if (meter.state !== "running") return;
+  requestWakeLock();
+  if (!meter.catchUp) {
+    var gapStart = meter.lastSavedAtMs || Date.now();
+    if (meter.backgroundSinceMs || Date.now() - gapStart > 15000) {
+      beginCatchUp(gapStart, meter.backgroundSinceMs || gapStart);
+    } else {
+      restartGps(); // iOS may have killed the watch while hidden
+      meterTick();
+    }
+  }
+  meterRender();
+}
 document.addEventListener("visibilitychange", function(){
   if (document.visibilityState === "hidden") {
     if (meter.state === "running" && !meter.backgroundSinceMs && !meter.catchUp) {
       meter.backgroundSinceMs = Date.now();
+      meter.bgDist = 0;
+      meter.bgFix = null;
     }
     saveMeter();
-  } else if (document.visibilityState === "visible" && meter.state === "running") {
-    requestWakeLock();
-    if (!meter.catchUp) {
-      var gapStart = meter.lastSavedAtMs || Date.now();
-      if (meter.backgroundSinceMs || Date.now() - gapStart > 15000) {
-        beginCatchUp(gapStart, meter.backgroundSinceMs || gapStart);
-      }
-    }
+  } else if (document.visibilityState === "visible") {
+    refreshOnReturn();
   }
 });
+window.addEventListener("pageshow", refreshOnReturn);
+window.addEventListener("focus", refreshOnReturn);
 window.addEventListener("pagehide", function(){
   if (meter.state === "running" && !meter.backgroundSinceMs && !meter.catchUp) {
     meter.backgroundSinceMs = Date.now();
@@ -1610,9 +1648,25 @@ window.addEventListener("pagehide", function(){
 function onFix(pos){
   var c = pos.coords;
   var now = pos.timestamp || Date.now();
-  // While hidden, keep the pre-background position as the catch-up anchor;
-  // the whole missed stretch is charged as one segment on return.
-  if (document.hidden && meter.state === "running") return;
+  // While hidden, keep the pre-background position as the catch-up anchor,
+  // but record any GPS fixes the phone still delivers: they measure the
+  // real route for the catch-up segment charged on return.
+  if (document.hidden && meter.state === "running") {
+    var hNow = pos.timestamp || Date.now();
+    var hFix = { lat: c.latitude, lon: c.longitude, t: hNow };
+    var hPrev = meter.bgFix || meter.lastFix;
+    if (hPrev && c.accuracy <= 60) {
+      var hd = haversineM(hPrev.lat, hPrev.lon, hFix.lat, hFix.lon);
+      var hdt = (hNow - hPrev.t) / 1000;
+      var himplied = hdt > 0 ? hd / hdt : 0;
+      if (himplied <= 45 && !(hd < 5 && himplied < 1.2)) {
+        meter.bgDist += hd * GPS_DISTANCE_CALIBRATION;
+      }
+    }
+    if (c.accuracy <= 60) meter.bgFix = hFix;
+    saveMeter();
+    return;
+  }
   meter.gpsText = c.accuracy <= 25 ? "Good" : c.accuracy <= 60 ? "Fair" : "Weak";
   if (typeof c.speed === "number" && c.speed >= 0) {
     meter.speedMph = c.speed * 2.23694;
@@ -1709,6 +1763,8 @@ function meterStart(){
   meter.startedAt = new Date();
   meter.pendingDist = 0;
   meter.state = "running";
+  meter.bgDist = 0;
+  meter.bgFix = null;
   meter.lastTickMs = Date.now();
   meter.lastSavedAtMs = meter.lastTickMs;
   startGps();
