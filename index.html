@@ -359,14 +359,9 @@
     <span class="taxi-sign" aria-hidden="true">TAXI</span>
     <div>
       <h1 class="app-title">London Taxi Meter</h1>
-      <div class="app-sub">Official TfL tariffs · 20p steps</div>
     </div>
     <span class="clock" id="clock">—</span>
   </header>
-
-  <div class="now-pill" aria-live="polite">
-    <span class="dot" aria-hidden="true"></span><span id="nowTariff">Tariff —</span><span class="rate" id="nowRate"></span>
-  </div>
 
   <nav class="tabs" role="tablist" aria-label="Meter mode">
     <button class="tab" id="tabEstimate" role="tab" aria-selected="true" aria-controls="estimatePanel">Estimate fare</button>
@@ -511,12 +506,17 @@
         </div>
       </div>
 
-      <div class="meter-stats">
+      <details class="extras-details extras-inline" id="statsDetails">
+        <summary>Journey details <span class="extras-summary" id="statsSummary">0:00 · 0.00 mi</span></summary>
+        <div class="extras-body">
+      <div class="meter-stats" style="margin-bottom:2px;">
         <div class="stat"><div class="k">Time</div><div class="v" id="mTime">0:00</div></div>
         <div class="stat"><div class="k">Distance</div><div class="v" id="mDist">0.00 <small>mi</small></div></div>
         <div class="stat"><div class="k">Speed</div><div class="v" id="mSpeed">0 <small>mph</small></div></div>
         <div class="stat"><div class="k">GPS</div><div class="v" id="mGps" style="font-size:16px;padding-top:3px;">Off</div></div>
       </div>
+        </div>
+      </details>
 
       <details class="extras-details extras-inline" id="meterExtrasDetails">
         <summary>Extras <span class="extras-summary" id="meterExtrasSummary">None selected</span></summary>
@@ -544,27 +544,6 @@
     </div>
   </section>
 
-  <details class="card below">
-    <summary>TfL tariffs &amp; extras (from 25 April 2026)</summary>
-    <div class="body">
-      <table>
-        <tr><th>Tariff</th><th>When</th><th>Rate</th></tr>
-        <tr><td><strong>1</strong></td><td>Mon–Fri 05:00–20:00</td><td>£4.13 / mile</td></tr>
-        <tr><td><strong>2</strong></td><td>Mon–Fri 20:00–22:00 · Sat–Sun 05:00–22:00</td><td>£4.99 / mile</td></tr>
-        <tr><td><strong>3</strong></td><td>Every night 22:00–05:00 · public holidays</td><td>£5.29 / mile</td></tr>
-        <tr><td><strong>Over ~6 miles</strong></td><td>At all times, for the part beyond 6 miles</td><td>£4.99 / mile</td></tr>
-      </table>
-      <p>Minimum fare <strong style="color:var(--ink)">£4.40</strong> at all times. The meter adds 20p at a time —
-      by distance when moving, by time when speed drops below 10.4&nbsp;mph — and the tariff can change
-      mid-journey at 05:00, 20:00 and 22:00. This page simulates those exact 20p steps.</p>
-      <p>Extras: booked by phone/app/online up to £2 · Heathrow rank pickup £1.60 · Heathrow terminal
-      drop-off up to £6 · London City Airport terminal drop-off up to £6 · Christmas/New Year £4
-      (20:00 24 Dec–06:00 27 Dec and 20:00 31 Dec–06:00 2 Jan). No extra for luggage or extra passengers.</p>
-      <p>Source: <a href="https://tfl.gov.uk/how-to-pay/check-travel-costs/taxi-fares/tariffs" target="_blank" rel="noopener">TfL taxi tariffs</a>.
-      Estimates use OpenStreetMap routing with a London traffic allowance shown in the breakdown —
-      no estimate can be 100%, because traffic on the day decides the final fare.</p>
-    </div>
-  </details>
 
 </div>
 
@@ -846,37 +825,8 @@ function showPanel(which){
 $("tabEstimate").addEventListener("click", function(){ showPanel("estimate"); });
 $("tabMeter").addEventListener("click", function(){ showPanel("meter"); });
 
-var tariffUntilCache = { key: null, text: "" };
-function tariffUntilText(now, current){
-  // Cached per minute: tickClock runs every second.
-  var cacheKey = Math.floor(now.getTime() / 60000) + ":" + current;
-  if (tariffUntilCache.key === cacheKey) return tariffUntilCache.text;
-  // Scan ahead minute by minute for the next tariff change (max 48h),
-  // so weekends and public holidays are handled by tariffAt itself.
-  var probe = new Date(now.getTime());
-  probe.setSeconds(0, 0);
-  for (var i = 0; i < 2880; i++) {
-    probe = new Date(probe.getTime() + 60000);
-    if (tariffAt(probe) !== current) {
-      var q = londonParts(probe);
-      var hh = (q.hour < 10 ? "0" : "") + q.hour;
-      var mm = (q.minute < 10 ? "0" : "") + q.minute;
-      var sameDay = londonParts(now).dateKey === q.dateKey;
-      var text = " · until " + (sameDay ? "" : q.day + "/" + q.month + " ") + hh + ":" + mm;
-      tariffUntilCache = { key: cacheKey, text: text };
-      return text;
-    }
-  }
-  tariffUntilCache = { key: cacheKey, text: "" };
-  return "";
-}
 function tickClock(){
   var now = new Date();
-  var t = tariffAt(now);
-  $("nowTariff").textContent = "Tariff " + t + " now";
-  $("nowRate").textContent = "· " + TARIFF_INFO[t].perMile +
-    tariffUntilText(now, t) +
-    (isHoliday(now) ? " · public holiday" : "");
   var p = londonParts(now);
   var days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   var hh = (p.hour<10?"0":"")+p.hour, mm = (p.minute<10?"0":"")+p.minute;
@@ -1371,6 +1321,7 @@ function meterRender(){
   $("mDist").innerHTML = miles.toFixed(2) + " <small>mi</small>";
   $("mSpeed").innerHTML = Math.round(meter.speedMph) + " <small>mph</small>";
   $("mGps").textContent = meter.gpsText;
+  $("statsSummary").textContent = mm + ":" + (ss<10?"0":"") + ss + " · " + miles.toFixed(2) + " mi · GPS " + meter.gpsText;
   var t = meter.sim ? meter.sim.currentTariff() : tariffAt(new Date());
   $("meterTariff").textContent = t;
   meterRefreshXmas();
