@@ -4,6 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#0a0c0f" />
+<meta name="description" content="London black cab fare estimator and live meter using official TfL tariffs." />
 <link rel="icon" href="data:," />
 <title>London Taxi Meter</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -19,7 +21,10 @@
   }
   html{ -webkit-text-size-adjust:100%; }
   body{
-    margin:0; background:var(--bg); color:var(--ink);
+    margin:0; color:var(--ink);
+    background:
+      radial-gradient(560px 260px at 50% -80px, rgba(255,198,26,.14), transparent 70%),
+      var(--bg);
     font-family:"Barlow",-apple-system,"Segoe UI",Roboto,sans-serif;
     padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
   }
@@ -29,16 +34,27 @@
     outline:3px solid var(--amber); outline-offset:2px;
   }
 
-  /* top strip */
-  .topbar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:2px 0 12px; }
-  .now-pill{
-    display:inline-flex; align-items:center; gap:8px; background:var(--panel);
-    border:1px solid var(--line); border-radius:999px; padding:8px 14px;
-    font-weight:600; font-size:15px; min-height:40px;
+  /* app header */
+  .apphead{ display:flex; align-items:center; gap:11px; margin:4px 2px 14px; }
+  .taxi-sign{
+    background:var(--amber); color:var(--amber-ink); font-weight:800;
+    letter-spacing:.06em; font-size:14px; border-radius:10px; padding:8px 11px;
+    box-shadow:0 6px 18px rgba(255,198,26,.25); flex:none;
   }
-  .now-pill .dot{ width:10px; height:10px; border-radius:50%; background:var(--green); flex:none; }
-  .now-pill .rate{ color:var(--muted); font-weight:500; }
-  .topbar .clock{ margin-left:auto; color:var(--muted); font-weight:600; font-size:15px; font-variant-numeric:tabular-nums; }
+  .app-title{ font-size:21px; font-weight:800; line-height:1.1; margin:0; }
+  .app-sub{ color:var(--muted); font-size:13.5px; font-weight:600; margin-top:2px; }
+  .apphead .clock{ margin-left:auto; color:var(--muted); font-weight:700; font-size:14.5px;
+    font-variant-numeric:tabular-nums; text-align:right; flex:none; }
+  .now-pill{
+    display:flex; align-items:center; gap:8px; background:var(--panel);
+    border:1px solid var(--line); border-radius:999px; padding:10px 15px;
+    font-weight:600; font-size:15px; min-height:44px; margin-bottom:12px;
+    box-shadow:0 8px 24px rgba(0,0,0,.25);
+  }
+  .now-pill .dot{ width:10px; height:10px; border-radius:50%; background:var(--green);
+    flex:none; box-shadow:0 0 10px var(--green); }
+  .now-pill #nowTariff{ color:var(--amber); font-weight:800; white-space:nowrap; }
+  .now-pill .rate{ color:var(--muted); font-weight:600; }
 
   /* tabs */
   .tabs{ display:grid; grid-template-columns:1fr 1fr; gap:6px; background:var(--panel);
@@ -47,9 +63,18 @@
     font-size:18px; font-weight:700; padding:13px 8px; min-height:52px; }
   .tab[aria-selected="true"]{ background:var(--amber); color:var(--amber-ink); }
 
-  .card{ background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
-    padding:16px; margin-bottom:14px; }
+  .card{ background:var(--panel); border:1px solid var(--line); border-radius:20px;
+    padding:16px; margin-bottom:14px; box-shadow:0 10px 28px rgba(0,0,0,.22); }
   .card h2{ margin:0 0 12px; font-size:15px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+
+  /* route connector */
+  .route-grid{ display:grid; grid-template-columns:18px 1fr; gap:10px; }
+  .route-rail{ display:flex; flex-direction:column; align-items:center; padding:34px 0 30px; }
+  .route-rail .origin{ width:13px; height:13px; border-radius:50%; border:3.5px solid var(--amber); flex:none; }
+  .route-rail .route-line{ width:3px; flex:1; min-height:44px; margin:5px 0;
+    background:repeating-linear-gradient(#3a4352 0 5px, transparent 5px 11px); border-radius:2px; }
+  .route-rail .dest{ width:13px; height:13px; border-radius:3.5px; background:var(--red); flex:none; }
+  .field label .tag.drop{ color:var(--red); }
 
   /* address fields */
   .field{ position:relative; margin-bottom:10px; }
@@ -117,7 +142,7 @@
   .switch{ flex:none; width:52px; height:32px; border-radius:999px; background:#333c49; position:relative; transition:background .15s; }
   .switch::after{ content:""; position:absolute; top:4px; left:4px; width:24px; height:24px;
     border-radius:50%; background:#c7d0db; transition:transform .15s, background .15s; }
-  .extra-row[aria-checked="true"]{ border-color:#6b5a14; }
+  .extra-row[aria-checked="true"]{ border-color:#6b5a14; background:#241d0d; }
   .extra-row[aria-checked="true"] .switch{ background:var(--amber); }
   .extra-row[aria-checked="true"] .switch::after{ transform:translateX(20px); background:#1a1400; }
   .extra-auto{
@@ -133,6 +158,7 @@
   .bigbtn{
     width:100%; border:0; border-radius:16px; background:var(--amber); color:var(--amber-ink);
     font-size:21px; font-weight:800; padding:18px; min-height:64px; letter-spacing:.01em;
+    box-shadow:0 10px 26px rgba(255,198,26,.22);
   }
   .bigbtn:disabled{ opacity:.55; }
   .bigbtn:active:not(:disabled){ transform:translateY(1px); }
@@ -149,9 +175,10 @@
   /* result */
   .result[hidden]{ display:none; }
   .fare-lcd{
-    background:var(--lcd); border:1px solid #232a34; border-radius:16px;
+    background:var(--lcd); border:1px solid #2b2410; border-radius:18px;
     padding:18px 16px 14px; text-align:center; margin-bottom:14px;
-    box-shadow:inset 0 0 0 1px #000, inset 0 2px 18px rgba(0,0,0,.8);
+    box-shadow:inset 0 0 0 1px #000, inset 0 2px 18px rgba(0,0,0,.8),
+      inset 0 0 34px rgba(255,198,26,.06);
   }
   .fare-lcd .cap{ color:var(--faint); font-size:13px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; }
   .fare-big{
@@ -163,7 +190,7 @@
   .fare-range{ color:var(--muted); font-size:16.5px; font-weight:600; margin-top:2px; }
   .fare-range strong{ color:var(--ink); }
   .statgrid{ display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:12px; }
-  .stat{ background:var(--panel2); border:1px solid var(--line); border-radius:13px; padding:11px 13px; }
+  .stat{ background:var(--panel2); border:1px solid var(--line); border-radius:13px; padding:11px 8px; text-align:center; }
   .stat .k{ color:var(--faint); font-size:12.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
   .stat .v{ font-size:20px; font-weight:700; margin-top:2px; font-variant-numeric:tabular-nums; line-height:1.25; }
   .stat .v small{ font-size:14px; color:var(--muted); font-weight:600; }
@@ -201,7 +228,7 @@
   .controls{ display:grid; grid-template-columns:1.4fr 1fr; gap:8px; margin-bottom:8px; }
   .controls .bigbtn{ font-size:22px; }
   .finishbtn{
-    border:0; border-radius:16px; background:var(--red); color:#fff;
+    border:1.5px solid var(--red); border-radius:16px; background:transparent; color:#ff8a80;
     font-size:20px; font-weight:800; padding:18px 10px; min-height:64px;
   }
   .finishbtn:disabled{ opacity:.35; }
@@ -257,9 +284,17 @@
 <body>
 <div class="wrap">
 
-  <div class="topbar">
-    <span class="now-pill"><span class="dot" aria-hidden="true"></span><span id="nowTariff">Tariff —</span><span class="rate" id="nowRate"></span></span>
+  <header class="apphead">
+    <span class="taxi-sign" aria-hidden="true">TAXI</span>
+    <div>
+      <h1 class="app-title">London Taxi Meter</h1>
+      <div class="app-sub">Official TfL tariffs · 20p steps</div>
+    </div>
     <span class="clock" id="clock">—</span>
+  </header>
+
+  <div class="now-pill" aria-live="polite">
+    <span class="dot" aria-hidden="true"></span><span id="nowTariff">Tariff —</span><span class="rate" id="nowRate"></span>
   </div>
 
   <nav class="tabs" role="tablist" aria-label="Meter mode">
@@ -274,6 +309,11 @@
         <div class="card">
           <h2>Journey</h2>
 
+          <div class="route-grid">
+            <div class="route-rail" aria-hidden="true">
+              <span class="origin"></span><span class="route-line"></span><span class="dest"></span>
+            </div>
+            <div>
           <div class="field">
             <label for="pickupInput"><span class="tag">●</span> Pickup</label>
             <div class="inputrow">
@@ -289,11 +329,13 @@
           </div>
 
           <div class="field">
-            <label for="dropoffInput"><span class="tag">●</span> Drop-off</label>
+            <label for="dropoffInput"><span class="tag drop">●</span> Drop-off</label>
             <div class="inputrow">
               <input type="text" id="dropoffInput" placeholder="Drop-off address or postcode" autocomplete="off" />
             </div>
             <div class="suggest" id="dropoffSuggest" role="listbox" hidden></div>
+          </div>
+            </div>
           </div>
 
           <label style="display:block;font-weight:700;font-size:15px;margin:14px 0 6px 2px;">When</label>
@@ -708,11 +750,36 @@ function showPanel(which){
 $("tabEstimate").addEventListener("click", function(){ showPanel("estimate"); });
 $("tabMeter").addEventListener("click", function(){ showPanel("meter"); });
 
+var tariffUntilCache = { key: null, text: "" };
+function tariffUntilText(now, current){
+  // Cached per minute: tickClock runs every second.
+  var cacheKey = Math.floor(now.getTime() / 60000) + ":" + current;
+  if (tariffUntilCache.key === cacheKey) return tariffUntilCache.text;
+  // Scan ahead minute by minute for the next tariff change (max 48h),
+  // so weekends and public holidays are handled by tariffAt itself.
+  var probe = new Date(now.getTime());
+  probe.setSeconds(0, 0);
+  for (var i = 0; i < 2880; i++) {
+    probe = new Date(probe.getTime() + 60000);
+    if (tariffAt(probe) !== current) {
+      var q = londonParts(probe);
+      var hh = (q.hour < 10 ? "0" : "") + q.hour;
+      var mm = (q.minute < 10 ? "0" : "") + q.minute;
+      var sameDay = londonParts(now).dateKey === q.dateKey;
+      var text = " · until " + (sameDay ? "" : q.day + "/" + q.month + " ") + hh + ":" + mm;
+      tariffUntilCache = { key: cacheKey, text: text };
+      return text;
+    }
+  }
+  tariffUntilCache = { key: cacheKey, text: "" };
+  return "";
+}
 function tickClock(){
   var now = new Date();
   var t = tariffAt(now);
   $("nowTariff").textContent = "Tariff " + t + " now";
   $("nowRate").textContent = "· " + TARIFF_INFO[t].perMile +
+    tariffUntilText(now, t) +
     (isHoliday(now) ? " · public holiday" : "");
   var p = londonParts(now);
   var days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
