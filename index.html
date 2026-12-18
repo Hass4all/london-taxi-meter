@@ -1300,12 +1300,17 @@ function meterRefreshXmas(){
 function meterRender(){
   var fare = meter.sim ? meter.sim.farePence : 440;
   var extras = extrasTotal(meterExtrasState, meterExtrasDate());
-  var fareText = (fare / 100).toFixed(2);
+  // On Finish, extras are added into the fare (like the real meter)
+  // and the extras window clears, so the fare shows the total to pay.
+  var finished = meter.state === "finished";
+  var displayFare = finished ? fare + extras.total : fare;
+  var displayExtras = finished ? 0 : extras.total;
+  var fareText = (displayFare / 100).toFixed(2);
   var fareEl = $("meterFare");
   fareEl.textContent = fareText;
   fareEl.style.fontSize = fareText.length >= 7 ? "6.2vw" :
     fareText.length === 6 ? "7.2vw" : fareText.length === 5 ? "8vw" : "";
-  var extrasText = (extras.total / 100).toFixed(2);
+  var extrasText = (displayExtras / 100).toFixed(2);
   var extrasEl = $("ledExtras");
   extrasEl.textContent = extrasText;
   extrasEl.style.fontSize = extrasText.length >= 6 ? "4.2vw" :
