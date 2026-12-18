@@ -324,7 +324,7 @@
     white-space:nowrap; text-shadow:0 0 6px rgba(255,30,20,.95),0 0 18px rgba(255,30,20,.55); }
   .rm-led .ghost{ color:rgba(255,60,45,.15); text-shadow:none; }
   .rm-rate .rm-led{ font-size:clamp(24px,7vw,36px); }
-  .rm-fare .rm-led{ font-size:clamp(32px,9.5vw,50px); letter-spacing:-.03em; }
+  .rm-fare .rm-led{ font-size:clamp(30px,8.8vw,46px); letter-spacing:-.04em; }
   .rm-extras .rm-led{ font-size:clamp(18px,5.2vw,28px); padding-top:10px; letter-spacing:-.03em; }
   .rm-states{ font-size:11px; letter-spacing:.06em; color:#5f4a4a; font-weight:700; line-height:1.75; padding-top:2px; white-space:nowrap; }
   .rm-states .on{ color:#ff3b30; text-shadow:0 0 8px rgba(255,40,30,.85); }
@@ -508,10 +508,6 @@
               <div class="rm-led" id="ledExtras">0.00</div>
             </div>
           </div>
-          <div class="rm-sub">
-            <span class="rm-plate">LTM · GPS</span><span>SELECT</span><span>REVERT</span>
-            <span class="hot">MODE</span><span id="meterExtrasLine">TOTAL £4.40</span><span class="hot">EXTRAS</span>
-          </div>
         </div>
         <div class="rm-controls">
           <div class="rm-lamp" id="meterLamp" aria-hidden="true"></div>
@@ -529,8 +525,6 @@
         <div class="stat"><div class="k">Speed</div><div class="v" id="mSpeed">0 <small>mph</small></div></div>
         <div class="stat"><div class="k">GPS</div><div class="v" id="mGps" style="font-size:16px;padding-top:3px;">Off</div></div>
       </div>
-
-      <p class="keep-front"><span class="dot" aria-hidden="true"></span>Meter keeps working in the background and catches up when you return</p>
 
       <details class="extras-details extras-inline" id="meterExtrasDetails">
         <summary>Extras <span class="extras-summary" id="meterExtrasSummary">None selected</span></summary>
@@ -1366,7 +1360,6 @@ function meterRender(){
   var extras = extrasTotal(meterExtrasState, meterExtrasDate());
   $("meterFare").textContent = (fare / 100).toFixed(2);
   $("ledExtras").textContent = (extras.total / 100).toFixed(2);
-  $("meterExtrasLine").textContent = "TOTAL " + fmt(fare + extras.total);
   $("stForHire").className = (meter.state === "ready" || meter.state === "finished") ? "on" : "";
   $("stHired").className = meter.state === "running" ? "on" : "";
   $("stStopped").className = meter.state === "paused" ? "on" : "";
@@ -1386,8 +1379,7 @@ function meterSetStatus(){
   var el = $("meterStatus");
   var labels = { ready:"Ready", running:"● Meter running", paused:"Paused", finished:"Finished" };
   el.textContent = labels[meter.state];
-  el.className = "badge" + (meter.state === "running" ? " on" :
-    meter.state === "paused" ? " paused" : "");
+  el.className = "visually-hidden";
   var main = $("meterMainBtn");
   if (meter.state === "ready") main.textContent = "▶ Start";
   else if (meter.state === "running") main.textContent = "❚❚ Pause";
