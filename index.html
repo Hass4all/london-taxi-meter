@@ -860,19 +860,55 @@ function shortLabel(item){
   if (postcode && label.indexOf(postcode) === -1) label += (label ? " " : "") + postcode;
   return label || item.display_name.split(",").slice(0,3).join(",");
 }
-function searchPlaces(query){
+function nominatimSearch(query){
   var url = NOMINATIM + "/search?format=jsonv2&limit=6&addressdetails=1" +
     "&countrycodes=gb&viewbox=" + LONDON_VIEWBOX + "&bounded=0" +
     "&accept-language=en&q=" + encodeURIComponent(query);
   return fetchJSON(url, 12000).then(function(items){
     return (items || []).map(function(it){
-      return {
-        label: shortLabel(it),
-        sub: it.display_name,
-        lat: parseFloat(it.lat), lon: parseFloat(it.lon)
-      };
+      return { label: shortLabel(it), sub: it.display_name,
+        lat: parseFloat(it.lat), lon: parseFloat(it.lon) };
     }).filter(function(p){ return isFinite(p.lat) && isFinite(p.lon); });
   });
+}
+function photonSearch(query){
+  /* Photon is much better at fuzzy place/station names than Nominatim. */
+  var url = "https://photon.komoot.io/api/?limit=6&lang=en&lat=51.5074&lon=-0.1278&q=" +
+    encodeURIComponent(query);
+  return fetchJSON(url, 10000).then(function(data){
+    return ((data && data.features) || []).map(function(f){
+      var pr = f.properties || {}, co = (f.geometry || {}).coordinates || [];
+      var main = pr.name || [pr.housenumber, pr.street].filter(Boolean).join(" ") || pr.city || "";
+      var area = pr.district || pr.city || pr.county || "";
+      var label = main;
+      if (area && label.indexOf(area) === -1) label += (label ? ", " : "") + area;
+      if (pr.postcode && label.indexOf(pr.postcode) === -1) label += " " + pr.postcode;
+      return { label: label,
+        sub: [pr.name, pr.street, pr.district, pr.city, pr.postcode, pr.country].filter(Boolean).join(", "),
+        lat: co[1], lon: co[0], country: pr.countrycode };
+    }).filter(function(p){
+      return isFinite(p.lat) && isFinite(p.lon) && (!p.country || p.country === "GB");
+    });
+  });
+}
+function searchPlaces(query){
+  var q = query.trim();
+  var variants = [q];
+  var v2 = q.replace(/\btrain station\b/i, "station").replace(/\bstn\b/i, "station");
+  if (v2 !== q) variants.push(v2);
+  if (!/london|uk|england/i.test(q)) variants.push(q + ", London");
+  var firstPart = q.split(",")[0].trim();
+  if (firstPart && firstPart !== q) variants.push(firstPart);
+  function tryVariant(i){
+    if (i >= variants.length) return Promise.resolve([]);
+    return photonSearch(variants[i]).catch(function(){ return []; }).then(function(items){
+      if (items.length) return items;
+      return nominatimSearch(variants[i]).catch(function(){ return []; }).then(function(items2){
+        return items2.length ? items2 : tryVariant(i + 1);
+      });
+    });
+  }
+  return tryVariant(0);
 }
 
 function makeAddressField(inputId, suggestId, onPick){
