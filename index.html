@@ -866,7 +866,7 @@ function nominatimSearch(query){
     "&accept-language=en&q=" + encodeURIComponent(query);
   return fetchJSON(url, 12000).then(function(items){
     return (items || []).map(function(it){
-      return { label: shortLabel(it), sub: it.display_name,
+      return { label: shortLabel(it), sub: it.display_name, kind: (it.category||"")+" "+(it.type||""),
         lat: parseFloat(it.lat), lon: parseFloat(it.lon) };
     }).filter(function(p){ return isFinite(p.lat) && isFinite(p.lon); });
   });
@@ -905,17 +905,35 @@ function searchPlaces(query){
     if (!token) return items;
     return items.filter(function(p){
       return (p.label + " " + (p.sub || "")).toLowerCase().indexOf(token) !== -1;
+    }).sort(function(a, b){
+      function score(p){
+        var s = 0, l = p.label.toLowerCase();
+        if (l === token || l.indexOf(token + ",") === 0) s += 4;
+        if (/station|railway/.test(p.kind || "")) s += 3;
+        if (/nursery|car park|taxi rank|rear entrance/.test(l)) s -= 3;
+        return s;
+      }
+      return score(b) - score(a);
     });
   }
+  var collected = [], seen = {};
   function tryVariant(i){
-    if (i >= variants.length) return Promise.resolve([]);
+    if (i >= variants.length) return Promise.resolve(collected.slice(0, 6));
     return nominatimSearch(variants[i]).catch(function(){ return []; }).then(function(items){
-      items = relevant(items, variants[i]);
-      if (items.length) return items;
-      return photonSearch(variants[i]).catch(function(){ return []; }).then(function(items2){
-        items2 = relevant(items2, variants[i]);
-        return items2.length ? items2 : tryVariant(i + 1);
+      relevant(items, variants[i]).forEach(function(p){
+        var k = p.lat.toFixed(4) + "," + p.lon.toFixed(4);
+        if (!seen[k]) { seen[k] = 1; collected.push(p); }
       });
+      collected = relevant(collected, variants[0]);
+      var top = collected[0];
+      var goodTop = top && (/station|railway/.test(top.kind || "") ||
+        top.label.toLowerCase().indexOf(variants[0].toLowerCase().split(",")[0]) === 0);
+      if (goodTop && i >= 1) return collected.slice(0, 6);
+      if (i === variants.length - 1 && !collected.length) {
+        return photonSearch(variants[0]).catch(function(){ return []; })
+          .then(function(items2){ return relevant(items2, variants[0]).slice(0, 6); });
+      }
+      return tryVariant(i + 1);
     });
   }
   return tryVariant(0);
